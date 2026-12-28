@@ -80,7 +80,7 @@ Les clients 51 et 18404 renvoient respectivement 20 et 4 lignes. Le second a pou
 ### Stabilité des contrôles
 Pour les cinq répétitions de chaque cas, la cardinalité et la somme sont stables. Les totaux R1 valent 20 689,94 et 3 352,56. R2 totalise 20 489 176,48 et 101 180 428,01. R3 cumule 10 472 unités. Ces sommes ne démontrent pas l’égalité ligne à ligne.
 
-Source — chrono_avant_index_VALIDE.txt, commit 76fc884. Les statistiques et la vérification d’intégrité sont reproductibles avec mesures/analyser.py.
+Source — chrono_avant_index_VALIDE.txt, socle aa8a2c8 du dépôt oracle-project. Les statistiques et la vérification d’intégrité sont reproductibles avec mesures/analyser.py.
 
 ## 05 / Index et réécriture
 L’index candidat ordonne les commandes par client, date décroissante puis identifiant décroissant. L’hypothèse est qu’une lecture ciblée évitera une partie du tri sur R1. R2 et R3 parcourent plusieurs clients, ce qui limite l’intérêt attendu du premier champ de l’index.
@@ -99,6 +99,9 @@ Capturer les cinq plans estimés avant tout DDL, puis mesurer le coût de 10 000
 
 ### Équivalence et arbitrage
 Limiter d’abord aux vingt commandes puis agréger réduit potentiellement le travail. Le tri par date et identifiant tranche les égalités. Pour les deux clients, exiger zéro ligne dans les deux sens de MINUS. Calculer le gain relatif par 100 × (avant - après) / avant. Un temps supérieur donne un gain négatif. Aucun arbitrage sur l’index ne peut encore être conclu.
+
+### Lectures logiques
+Une série distincte relève les compteurs de session hors chronométrage. Comparer les médianes et les empreintes de plans. Si les vues de performance sont indisponibles, laisser les lectures en attente. Les estimations ne remplacent pas les observations.
 
 ## 06 / Sécurité et audit
 Les objets restent dans APP_OWNER1. Les droits d’utilisation sont regroupés par rôle. L’attribution proposée devra être confrontée aux droits existants, y compris ceux hérités, les accès PUBLIC et les privilèges de colonne.
@@ -137,3 +140,5 @@ Le délai de reprise observé court du commit de l’incident au retour du servi
 
 ### Conclusion
 La référence expérimentale et les volumes sont documentés. Les décisions restantes portent sur l’intérêt mesuré de l’index, les droits effectifs et la capacité à reprendre les ventes. Toute simulation et tout import restent soumis à autorisation explicite sur une cible isolée. Le rapport devra être actualisé après ces validations.
+
+Le calculateur de reprise vérifie l’ordre des horodatages et refuse un retour de service présentant des écarts d’intégrité. Les tests hors ligne valident ce calcul, sans démontrer la restaurabilité de la sauvegarde.

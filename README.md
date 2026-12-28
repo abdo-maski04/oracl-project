@@ -1,5 +1,11 @@
 # Administration et optimisation Oracle 19c
 
+[Dépôt officiel](https://github.com/abdo-maski04/oracle-project) · branche unique main
+
+Depuis la racine sur PC1, lancer .\Oracle.cmd bilan puis .\Oracle.cmd installation. Le [guide des phases](00_COMMENCEZ_ICI.md) distingue les collectes DBA, les essais applicatifs et les étapes manuelles. La campagne en cours n'a pas encore produit de nouvelles sorties Oracle. La référence historique reste utilisable indépendamment de cette campagne.
+
+Pour publier les commits locaux sous Windows, utiliser python -X utf8 publier.py. Le script contrôle les URL, examine les références de GitHub et lance les tests hors ligne avant git push origin main. Il ne fait aucun git add global. Une fusion automatique n'est admise que pour un arbre inchangé ou des ajouts documentaires sans collision. En cas de conflit ou de dépôt non vide sans main, il s'arrête sans publication. La confirmation exige le même hash sur les deux machines.
+
 ORCL non-CDB, service orcl, propriétaire actif APP_OWNER1. APP_OWNER existe séparément. Ne pas rejouer les installateurs, les créations ni le chargement. Les 825 030 lignes et les 25 chronométrages sont documentés dans preuves/. La connexion directe depuis la session de développement est bloquée. Les étapes restantes sont à valider sur PC1.
 
 Commencer par [les contrôles de reprise](admin/ORCL19.md), puis [les expériences](mesures/ORDRE_EXPERIENCES.md). Consulter [le suivi](00_COMMENCEZ_ICI.md). Toute opération de droits, audit, incident ou restauration exige une autorisation distincte. Préserver les données fictives et exclure les secrets et journaux bruts de Git.

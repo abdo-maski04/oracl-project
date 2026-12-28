@@ -1,3 +1,5 @@
+> Archive de la vérification de l’ancien dépôt projet-oracle. Ces identifiants précèdent la création du nouveau dépôt oracle-project.
+
 # Vérification après fusion du 28 décembre 2026
 
 La fusion 8bf67de reprend exactement l’arbre de dd7c000. Le second parent d08fbe4 a le même arbre que c5eb781, déjà intégré. Aucun fichier en conflit dans l’index, aucun marqueur résiduel trouvé dans les sources et aucun fichier supprimé par rapport au second parent. git fsck --full --no-dangling et git diff --check ont réussi. Le dépôt distant n’a pas pu être relu en direct.

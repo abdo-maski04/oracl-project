@@ -1,4 +1,5 @@
--- SQL*Plus local, apres accord. Aucune reprise automatique en cas de DDL partiel.
+-- Archive du provisionnement initial APP_OWNER, incompatible avec le projet deja installe.
+-- Controle actuel de APP_OWNER1 : admin/verifier_orcl19.sql.
 whenever oserror exit failure rollback
 whenever sqlerror exit failure rollback
 set echo off verify off define off

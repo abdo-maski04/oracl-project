@@ -1,7 +1,7 @@
 prompt Archive de provisionnement. Execution bloquee sur le projet installe.
 exit failure rollback
 -- INSTALLE UN SCHEMA APPLICATIF VIDE : NE PAS EXECUTER SUR UN SCHEMA EN PRODUCTION.
--- Lancer depuis le repertoire racine avec SQL*Plus ou SQLcl, connecte en APP_OWNER.
+-- Ancienne cible APP_OWNER. Ne jamais lancer le chargement dans APP_OWNER1.
 SET ECHO ON
 SET TERMOUT ON
 SET SERVEROUTPUT ON SIZE UNLIMITED

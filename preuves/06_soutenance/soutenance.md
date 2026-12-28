@@ -17,3 +17,7 @@
 - Pourquoi le quota ne garantit-il rien ? Il plafonne les allocations sans réserver les blocs.
 - Pourquoi deux MINUS ? Chaque sens recherche les lignes absentes de l’autre ensemble. Vérifier aussi la multiplicité et l’ordre.
 - Pourquoi un export terminé ne suffit-il pas ? La preuve de reprise demande un import, une comparaison et une vérification du service.
+
+## Démonstration hors ligne
+
+Préparer le PDF et le CSV localement. La commande python mesures/analyser.py recalcule les 25 points sans toucher à la base. Montrer .\\Oracle.cmd bilan pour expliquer les essais restant à mener. Ouvrir les CSV comparatifs uniquement lorsqu’une campagne valide les a produits. Ne pas lancer de DDL pendant la démonstration.
