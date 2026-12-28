@@ -1,5 +1,8 @@
 """Tests unitaires isolés. Aucune connexion Oracle ni preuve de campagne."""
 import os
+import re
+import sqlite3
+import json
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -29,6 +32,105 @@ class OracleConnection(unittest.TestCase):
             with self.subTest(value=value), patch.dict(os.environ, ORACLE_HOST=value):
                 with self.assertRaisesRegex(ValueError, "ORACLE_HOST"):
                     c.oracle_connection(c.OWNER)
+
+
+class AuditPolicies(unittest.TestCase):
+    """Exécuter les prédicats du dictionnaire dans SQLite, sans session Oracle."""
+
+    def setUp(self):
+        self.install = (c.ROOT / "admin/02_audit_unifie.sql").read_text(encoding="utf8")
+        self.verify = (c.ROOT / "admin/03_audit_verifier.sql").read_text(encoding="utf8")
+        self.db = sqlite3.connect(":memory:")
+        self.addCleanup(self.db.close)
+        self.db.executescript("""
+            CREATE TABLE audit_unified_policies(policy_name, audit_option, object_schema,
+                object_name, object_type DEFAULT 'TABLE', condition_eval_opt DEFAULT 'NONE',
+                audit_only_toplevel DEFAULT 'NO');
+            CREATE TABLE audit_unified_enabled_policies(policy_name, success, failure DEFAULT 'YES',
+                entity_name DEFAULT 'ALL USERS', entity_type DEFAULT 'USER', enabled_option DEFAULT 'BY USER');
+            INSERT INTO audit_unified_policies(policy_name,audit_option)
+                VALUES ('ORA_LOGON_FAILURES','LOGON');
+            INSERT INTO audit_unified_enabled_policies(policy_name,success)
+                VALUES ('ORA_LOGON_FAILURES','NO');
+        """)
+
+    def installed(self):
+        self.db.executescript("""
+            INSERT INTO audit_unified_policies(policy_name,audit_option,object_schema,object_name) VALUES
+            ('POL_SUPPRESSIONS_ECOM','DELETE','APP_OWNER1','COMMANDES'),
+            ('POL_SUPPRESSIONS_ECOM','DELETE','APP_OWNER1','LIGNES_COMMANDE'),
+            ('POL_PRODUITS_UPDATE','UPDATE','APP_OWNER1','PRODUITS'),
+            ('POL_INSERT_LIGNES_ECOM','INSERT','APP_OWNER1','LIGNES_COMMANDE');
+            INSERT INTO audit_unified_enabled_policies(policy_name,success) VALUES
+            ('POL_SUPPRESSIONS_ECOM','YES'),('POL_PRODUITS_UPDATE','YES');
+        """)
+
+    def violations(self, script):
+        errors = []
+        for query, expected, code in re.findall(
+                r"(select [^;]*? into n\s+from [^;]+);\s*if n<>(\d+) then raise_application_error\((-\d+),",
+                script, re.I):
+            if "audit_unified_" in query:
+                value = self.db.execute(query.replace(" into n", "")).fetchone()[0]
+                if value != int(expected):
+                    errors.append(code)
+        return errors
+
+    def test_installation(self):
+        self.assertEqual(self.violations(self.install), [])
+        ddl = re.findall(r"execute immediate '([^']+)'", self.install)
+        self.assertEqual([cmd.split()[3] for cmd in ddl[:3]],
+                         ["POL_SUPPRESSIONS_ECOM", "POL_PRODUITS_UPDATE", "POL_INSERT_LIGNES_ECOM"])
+        self.assertEqual(ddl[3:], ["AUDIT POLICY POL_SUPPRESSIONS_ECOM", "AUDIT POLICY POL_PRODUITS_UPDATE"])
+        self.assertNotRegex(self.install, r"(?i)\b(noaudit|drop|purge|truncate)\b")
+        self.assertLess(self.install.index("-20206"), self.install.index("execute immediate"))
+        self.db.execute("UPDATE audit_unified_enabled_policies SET success='YES'")
+        self.assertIn("-20206", self.violations(self.install))
+        self.installed()
+        self.assertIn("-20204", self.violations(self.install))
+
+    def test_policy_states(self):
+        self.assertIn("-20212", self.violations(self.verify))
+        self.installed()
+        self.assertEqual(self.violations(self.verify), [])
+        for statement, code in [
+            ("DELETE FROM audit_unified_policies WHERE audit_option='LOGON'", "-20211"),
+            ("DELETE FROM audit_unified_policies WHERE audit_option='INSERT'", "-20212"),
+            ("UPDATE audit_unified_policies SET object_schema='OTHER' WHERE audit_option='DELETE'", "-20212"),
+            ("UPDATE audit_unified_policies SET object_name='COMMANDES' WHERE audit_option='DELETE'", "-20212"),
+            ("UPDATE audit_unified_policies SET audit_option='SELECT' WHERE audit_option='UPDATE'", "-20212"),
+            ("UPDATE audit_unified_policies SET condition_eval_opt='SESSION' WHERE audit_option='INSERT'", "-20212"),
+            ("INSERT INTO audit_unified_policies(policy_name) VALUES ('POL_ECHECS_CONNEXION')", "-20213"),
+            ("INSERT INTO audit_unified_enabled_policies(policy_name,success) VALUES ('POL_INSERT_LIGNES_ECOM','YES')", "-20214"),
+            ("DELETE FROM audit_unified_enabled_policies WHERE policy_name='POL_SUPPRESSIONS_ECOM'", "-20214"),
+            ("UPDATE audit_unified_enabled_policies SET entity_name='APP_OWNER1'", "-20215"),
+            ("UPDATE audit_unified_enabled_policies SET success='YES' WHERE policy_name='ORA_LOGON_FAILURES'", "-20215"),
+            ("UPDATE audit_unified_enabled_policies SET failure='NO'", "-20215"),
+            ("UPDATE audit_unified_enabled_policies SET success='NO' WHERE policy_name='POL_PRODUITS_UPDATE'", "-20215"),
+        ]:
+            with self.subTest(statement=statement):
+                self.db.execute("SAVEPOINT scenario")
+                self.db.execute(statement)
+                self.assertIn(code, self.violations(self.verify))
+                self.db.execute("ROLLBACK TO scenario")
+
+    def test_collection_alone_rejected(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            logs = root / "sessions/unit"
+            logs.mkdir(parents=True)
+            log = logs / "audit_unit.lst"
+            base = "SESSION_OK;audit;SYS;test\nFIN_PHASE_audit\n"
+            markers = ["AUDIT_POLICIES_OK", "FIN_VERIFICATION_AUDIT"]
+            for extra in ("", *markers):
+                log.write_text(base + extra)
+                with self.assertRaises(ValueError):
+                    c.validate("audit", log)
+            log.with_suffix(".json").write_text(json.dumps({"etat":"PASS", "sha256":c.digest(log)}))
+            with patch.object(c, "home", return_value=root):
+                self.assertEqual(c.history("unit")["audit"]["etat"], "NON TESTÉ")
+            log.write_text(base + "\n".join(markers))
+            c.validate("audit", log)
 
 
 class Campaign(unittest.TestCase):

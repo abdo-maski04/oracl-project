@@ -36,6 +36,10 @@ Le mot de passe se saisit uniquement dans l’invite masquée de SQL*Plus. Ne pa
 python tests/test_campagne.py OracleConnection -v
 ~~~
 
+## Audit Oracle 19c
+
+Consulter [l’installation et la vérification de l’audit](admin/ORCL19.md#audit-unifié). La politique Oracle ORA_LOGON_FAILURES reste inchangée. Le lanceur .\\Oracle.cmd audit vérifie les définitions, les activations et l’état initial OFF des insertions sans modifier Oracle. Pendant la mesure ON, ce contrôle de l’état initial doit échouer.
+
 ## Structure
 
 | Chemin | Contenu |

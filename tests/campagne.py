@@ -96,7 +96,8 @@ def validate(step, path):
         raise ValueError(" ".join(sorted(set(ERROR.findall(text)))))
     if f"SESSION_OK;{step};{PHASES[step][1]};" not in text or "FIN_PHASE_"+step not in text:
         raise ValueError("Session ou fin de script non confirmee")
-    needed = {"installation": ["FIN_VOLUMES_OK"], "administration": ["FIN_CONTROLES_ORCL19"],
+    needed = {"audit": ["AUDIT_POLICIES_OK", "FIN_VERIFICATION_AUDIT"],
+              "installation": ["FIN_VOLUMES_OK"], "administration": ["FIN_CONTROLES_ORCL19"],
               "liaison": ["PASS lignes=1", "PASS lignes=0"],
               "reporting": ["FIN_CONFIDENTIALITE", "FIN_TEST_ROLE", "Refus lecture", "Refus UPDATE"],
               "operateur": ["FIN_TEST_ROLE", "Refus lecture", "Refus UPDATE"]}
@@ -136,6 +137,11 @@ def history(campaign):
                     item.update(etat="PASS", detail=saved["detail"])
             if item["etat"] == "PASS" and (not raw.exists() or digest(raw) != item["sha256"]):
                 item.update(etat="FAIL", detail="Sortie absente ou modifiee")
+            elif key == "audit" and item["etat"] == "PASS":
+                try:
+                    validate(key, raw)
+                except ValueError:
+                    item.update(etat="NON TESTÉ", detail="Ancienne collecte sans validation des politiques")
             state[key] = item
     return state
 
@@ -253,7 +259,10 @@ def run(step, campaign):
             paths = {name: ROOT / state[name]['sortie'] for name in ("avant","apres") if name != step}
             paths[step] = raw
             compare(paths, home(step) / label)
-        result.update(etat="PASS", detail="Collecte uniquement" if step in ("administration","audit","reprise") else "Controles verifies")
+        detail = "Collecte uniquement" if step in ("administration", "reprise") else "Controles verifies"
+        if step == "audit":
+            detail = "Politiques validees, INSERT OFF. Evenements a examiner separement"
+        result.update(etat="PASS", detail=detail)
         if step in ("avant","apres") and "LECTURES_INDISPONIBLES" in raw.read_bytes().decode("latin1"):
             result["detail"] = "Temps et plans verifies, lectures NON TESTÉES"
         if step in ("apres", "reecriture"):
