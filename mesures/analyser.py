@@ -4,7 +4,7 @@ import csv
 import hashlib
 import re
 import sys
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from statistics import mean, median
 
@@ -31,9 +31,12 @@ def extract(data, rewrite=False, reference=None):
             key = CLIENTS.get(key)
         if kind != prefix or key not in result or rep not in "1 2 3 4 5".split() or rep in result[key]:
             raise ValueError("Cas, type ou repetition incorrect")
-        duration, checksum = (Decimal(x.replace(",", ".")) for x in (ms, total))
-        if not duration.is_finite() or duration <= 0 or not checksum.is_finite():
-            raise ValueError("Mesure invalide")
+        try:
+            duration, checksum = (Decimal(x.replace(",", ".")) for x in (ms, total))
+        except InvalidOperation as exc:
+            raise ValueError(f"{key} passage {rep} : valeur non numérique") from exc
+        if not duration.is_finite() or duration < 0 or not checksum.is_finite():
+            raise ValueError(f"{key} passage {rep} : mesure invalide")
         result[key][rep] = duration, int(rows), checksum
     for key, reps in result.items():
         checks = {v[1:] for v in reps.values()}
@@ -42,6 +45,11 @@ def extract(data, rewrite=False, reference=None):
         if reference and checks != {reference[key]["1"][1:]}:
             raise ValueError(f"{key} divergent de la reference")
     return result
+
+
+def resolution_notes(group):
+    return [f"{key} passage {rep} : {ms:.3f} ms sous la résolution du chronomètre"
+            for key, series in group.items() for rep, (ms, _, _) in series.items() if ms.is_zero()]
 
 
 def main():
@@ -64,19 +72,31 @@ def main():
             cli.error("--index requis avant --rewrite")
         groups["reecriture"] = extract(args.rewrite.read_bytes(), True, ref)
     writer = csv.writer(sys.stdout, delimiter=";", lineterminator="\n")
-    writer.writerow("phase cas n lignes somme moyenne_ms mediane_ms min_ms max_ms gain_moy_pct_vs_avant gain_med_pct_vs_avant gain_med_pct_vs_index".split())
+    header = "phase cas n lignes somme moyenne_ms mediane_ms min_ms max_ms gain_moy_pct_vs_avant gain_med_pct_vs_avant gain_med_pct_vs_index".split()
+    if args.index:
+        header += ["passages_sous_resolution", "qualite_temps"]
+    writer.writerow(header)
     def times(stage, key):
         return [v[0] for v in groups[stage][key].values()]
     for stage, group in groups.items():
         for key, reps in group.items():
             values = times(stage, key)
+            zeros = [rep for rep, (ms, _, _) in reps.items() if ms.is_zero()]
+            for note in resolution_notes({key: reps}):
+                print(f"{stage} - {note} (valeur brute conservée)", file=sys.stderr)
             def gain(stat, base):
                 if base == stage or stage == "avant":
                     return ""
-                return round(100 * (1 - stat(values) / stat(times(base, key))), 2)
-            writer.writerow([stage, key, len(values), *reps["1"][1:], mean(values),
+                baseline = times(base, key)
+                if zeros or any(ms.is_zero() for ms in baseline):
+                    return ""
+                return round(100 * (1 - stat(values) / stat(baseline)), 2)
+            row = [stage, key, len(values), *reps["1"][1:], mean(values),
                              median(values), min(values), max(values), gain(mean, "avant"),
-                             gain(median, "avant"), gain(median, "index")])
+                             gain(median, "avant"), gain(median, "index")]
+            if args.index:
+                row.extend([",".join(zeros), "BRUT - SOUS RESOLUTION" if zeros else ""])
+            writer.writerow(row)
 
 
 if __name__ == "__main__":

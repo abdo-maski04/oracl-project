@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "mesures"))
-from analyser import BASE, extract
+from analyser import BASE, extract, resolution_notes
 from cout import timings
 from comparer import readings, compare
 
@@ -126,6 +126,13 @@ def history(campaign):
         for info in sorted((home(key) / "sessions" / campaign).glob(key + "_*.json")):
             item = json.loads(info.read_text(encoding="utf8"))
             raw = info.with_suffix(".lst")
+            review = raw.with_suffix(".validation")
+            if key == "apres" and review.is_file():
+                saved = json.loads(review.read_text(encoding="utf8"))
+                if (saved.get("etat") == "PASS" and saved["sha256"] == item["sha256"]
+                        and state.get("avant", {}).get("etat") == "PASS"
+                        and saved["avant"] == state["avant"]["sha256"]):
+                    item.update(etat="PASS", detail=saved["detail"])
             if item["etat"] == "PASS" and (not raw.exists() or digest(raw) != item["sha256"]):
                 item.update(etat="FAIL", detail="Sortie absente ou modifiee")
             state[key] = item
@@ -141,7 +148,54 @@ def summary(campaign):
     return state
 
 
+def revalidate(campaign):
+    """Analyser les deux derniers spools locaux sans ouvrir de session Oracle."""
+    state = history(campaign)
+    paths = {}
+    for key in ("avant", "apres"):
+        if key not in state:
+            raise ValueError("Sortie absente : " + key)
+        entry = state[key]
+        if entry["etat"] != "PASS" and not (key == "apres" and entry["detail"] == "Mesure invalide"):
+            raise ValueError("Échec indépendant de la résolution : " + key)
+        path = ROOT / entry["sortie"]
+        if (path.parent != home(key) / "sessions" / campaign or not path.is_file()
+                or digest(path) != entry["sha256"]):
+            raise ValueError("Journal absent ou modifié : " + key)
+        validate(key, path)
+        paths[key] = path
+    if state["avant"]["etat"] != "PASS":
+        raise ValueError("Avant non validé")
+    raw = paths["apres"]
+    data = raw.read_bytes()
+    notes = resolution_notes(extract(data, reference=extract(BASE.read_bytes())))
+    if b"LECTURES_INDISPONIBLES" in data:
+        notes.append("lectures NON TESTÉES")
+    detail = "25/25 effectifs et sommes conformes. " + " | ".join(notes)
+    saved = raw.with_suffix(".validation")
+    if saved.is_file():
+        existing = json.loads(saved.read_text(encoding="utf8"))
+        if (existing.get("detail") == detail and state["apres"]["etat"] == "PASS"
+                and all((home("apres") / (existing.get("prefix", "") + suffix)).is_file()
+                        for suffix in (".csv", "_temps.csv", "_plans.csv", "_insertions.csv"))):
+            return int(summary(campaign)["apres"]["etat"] != "PASS")
+    stamp = datetime.now().astimezone()
+    prefix = home("apres") / ("revalidation_" + stamp.strftime("%Y%m%d_%H%M%S_%f"))
+    compare(paths, prefix)
+    review = dict(sha256=state["apres"]["sha256"], avant=state["avant"]["sha256"],
+                  date=stamp.isoformat(), detail=detail, etat="PASS")
+    with prefix.with_suffix(".csv").open("x", encoding="utf8", newline="") as dest:
+        writer = csv.DictWriter(dest, fieldnames=review.keys(), delimiter=";")
+        writer.writeheader()
+        writer.writerow(review)
+    review["prefix"] = prefix.name
+    raw.with_suffix(".validation").write_text(json.dumps(review, ensure_ascii=False, indent=2), encoding="utf8")
+    return int(summary(campaign)["apres"]["etat"] != "PASS")
+
+
 def run(step, campaign):
+    if step == "revalider":
+        return revalidate(campaign)
     if step == "bilan":
         summary(campaign)
         return 0
@@ -186,6 +240,10 @@ def run(step, campaign):
         result.update(etat="PASS", detail="Collecte uniquement" if step in ("administration","audit","reprise") else "Controles verifies")
         if step in ("avant","apres") and "LECTURES_INDISPONIBLES" in raw.read_bytes().decode("latin1"):
             result["detail"] = "Temps et plans verifies, lectures NON TESTÉES"
+        if step in ("apres", "reecriture"):
+            notes = resolution_notes(extract(raw.read_bytes(), step == "reecriture"))
+            if notes:
+                result["detail"] += " | " + " | ".join(notes)
     except (OSError, ValueError, ArithmeticError, subprocess.CalledProcessError) as exc:
         result["detail"] = str(exc) if not isinstance(exc,OSError) else "Client ou sortie indisponible"
     result["sha256"] = digest(raw) if raw.exists() else ""
@@ -203,7 +261,7 @@ def run(step, campaign):
 if __name__ == "__main__":
     os.chdir(ROOT)
     parser = argparse.ArgumentParser()
-    parser.add_argument("etape", choices=["bilan", *PHASES], nargs="?", default="bilan")
+    parser.add_argument("etape", choices=["bilan", "revalider", *PHASES], nargs="?", default="bilan")
     parser.add_argument("--campagne", default="orcl19")
     args = parser.parse_args()
     if not re.fullmatch(r"[a-zA-Z0-9_-]{1,32}",args.campagne):

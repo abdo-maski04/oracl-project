@@ -60,3 +60,11 @@ python mesures/analyser.py --index $i.FullName --rewrite $r.FullName
 Vérifier que les deux fichiers correspondent à la même campagne. L'analyseur exige cinq passages après chauffe, sans erreur Oracle, avec mêmes cardinalités et sommes. Un gain négatif indique un ralentissement. Les sommes ne remplacent pas MINUS. Comparer à part les médianes des cinq INSERT de 10 000 commandes avec et sans index, hors rollback, et relever sa taille. Les gains de lecture ne justifient pas seuls son maintien.
 
 Calcul du surcoût avec les chemins des deux journaux du test 06, dans cet ordre : python mesures/cout.py SANS.log AVEC.log.
+
+## Relecture après index et durées sous résolution
+
+Depuis la racine, .\\Oracle.cmd revalider relit les derniers fichiers avant et après de la campagne, vérifie leurs empreintes, les plans, les cinq lots d’insertion, les 25 passages, les cardinalités et les sommes. Aucune connexion Oracle. La fiche de validation distincte laisse le journal et le statut initial intacts. La commande .\\Oracle.cmd bilan affiche le résultat de la relecture.
+
+Un zéro enregistré signale une durée sous la résolution du chronomètre. Le CSV garde sa valeur brute, indique le passage et laisse vides les gains qui dépendent de cette série. La moyenne et la médiane affichées décrivent les enregistrements bruts. Aucun seuil exact de résolution ne peut être déduit des trois décimales imprimées.
+
+Pour une mesure complémentaire facultative, exécuter @mesures/08_r1_typ_lots.sql dans une nouvelle session SQL*Plus APP_OWNER1. Un lot de chauffe précède cinq lots de 100 exécutions de R1_TYP. Chaque exécution contrôle les quatre lignes et la somme. Diviser le temps total du lot par 100 réduit l’effet de quantification. Cette estimation inclut la boucle, les lectures et les vérifications. Ne pas la substituer aux passages individuels ni la mélanger à leur historique.
