@@ -24,7 +24,7 @@ PHASES = {
     "reseau": ("00_reseau", OWNER, (), ["tests/reseau.sql"]),
     "installation": ("01_installation", OWNER, (), ["tests/etat_installation.sql"]),
     "administration": ("02_administration", DBA, (), ["admin/verifier_orcl19.sql"]),
-    "reporting": ("04_securite", "APP_REPORTING", (), ["tests/test_role_reporting.sql",
+    "reporting": ("04_securite", "APP_REPORTING", (), ["tests/test_role_reporting.sql", "tests/confidentialite.sql",
                                                          "tests/test_reporting_r1_r2_r3.sql"]),
     "operateur": ("04_securite", "APP_OPERATEUR", (), ["tests/test_role_operateur.sql"]),
     "liaison": ("04_securite", OWNER, ("installation",), ["sql/07_test_injection.sql"]),
@@ -97,7 +97,7 @@ def validate(step, path):
         raise ValueError("Session ou fin de script non confirmee")
     needed = {"installation": ["FIN_VOLUMES_OK"], "administration": ["FIN_CONTROLES_ORCL19"],
               "liaison": ["PASS lignes=1", "PASS lignes=0"],
-              "reporting": ["FIN_TEST_ROLE", "Refus lecture", "Refus UPDATE"],
+              "reporting": ["FIN_CONFIDENTIALITE", "FIN_TEST_ROLE", "Refus lecture", "Refus UPDATE"],
               "operateur": ["FIN_TEST_ROLE", "Refus lecture", "Refus UPDATE"]}
     if any(token not in text for token in needed.get(step, [])):
         raise ValueError("Resultat attendu absent")

@@ -8,4 +8,6 @@ select count(*) as t1_restants from APP_OWNER1.LIGNES_COMMANDE where id_commande
 select count(*) as orphelines from APP_OWNER1.lignes_commande l where not exists
 (select 1 from APP_OWNER1.commandes c where c.id_commande=l.id_commande);
 select constraint_name,status,validated from user_constraints where table_name in ('COMMANDES','LIGNES_COMMANDE');
+select count(*) contraintes_invalides from user_constraints
+ where table_name in ('COMMANDES','LIGNES_COMMANDE') and (status<>'ENABLED' or validated<>'VALIDATED');
 select systimestamp heure_verification from dual;

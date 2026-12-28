@@ -83,5 +83,19 @@ class Campaign(unittest.TestCase):
                 c.readings("\n".join(reads[1:]))
 
 
+    def test_recovery_math(self):
+        import sys
+        sys.path.insert(0, str(c.ROOT / 'backup'))
+        from mesurer_reprise import compute, FIELDS
+        r = dict(zip(FIELDS, ['2000-01-01T00:00:00+00:00','2000-01-01T00:01:00+00:00',
+                              '2000-01-01T00:01:30+00:00', 2, 1, 6, 3, 0, 0, 0]))
+        self.assertEqual(compute(r), dict(delai_reprise_s=30, fenetre_perte_s=60,
+                                          commandes_perdues=1, lignes_perdues=3))
+        for field, value in [('retour', r['t0']), ('ecarts_t0', 1), ('orphelines', 1),
+                             ('contraintes_invalides', 1), ('lignes_retrouvees', 7)]:
+            with self.assertRaises(ValueError):
+                compute(dict(r, **{field:value}))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

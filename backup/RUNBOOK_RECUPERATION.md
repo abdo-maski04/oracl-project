@@ -23,3 +23,15 @@ impdp "$admin@//127.0.0.1:1521/orcl" parfile=backup/import_t0_restauration.par s
 6. Après accord distinct, importer dans APP_RESTORE vide sur TS_REPRISE. La commande correspond à la précédente sans les paramètres sqlfile et logfile. Ne jamais utiliser REPLACE ni TRUNCATE. Vérifier les cinq comptages et les contraintes de la copie avant tout rapprochement. Le DBA examine 03 pour limiter les droits temporaires aux deux tables.
 7. La proposition 04 insère parents puis enfants absents et annule par défaut. Exiger les quatre différences MINUS à zéro, les contraintes valides et zéro orpheline. Un écart doit interrompre la reprise. Une validation persistante exige une décision explicite. Après validation effective, refaire 05, les cinq comptages et un test métier, puis dater le retour du service. Faire revoir les droits temporaires.
 8. RTO observé en secondes = retour du service vérifié moins instant de l'incident. Fenêtre de perte observée = incident moins T0 cohérent, à distinguer de la durée de l'import. Perte T1 = comptages des identifiants témoins avant incident moins témoins retrouvés, séparément pour les commandes et leurs lignes. Consigner aussi les éventuelles pertes hors témoins. Ne pas annoncer les objectifs comme des mesures.
+
+## Collecte préalable et calcul après autorisation
+
+La commande .\\Oracle.cmd reprise lance uniquement les SELECT de 00_directory_admin.sql en session DBA. PASS signifie collecte terminée. Cela ne valide ni les permissions du service Windows sur le dossier ni la possibilité de restaurer.
+
+Après un exercice réel autorisé, copier backup/releve_modele.csv dans preuves/05_reprise/private/mesures.csv en créant le dossier si nécessaire. Saisir exactement une ligne au séparateur point-virgule. Utiliser des dates ISO 8601 avec fuseau. Les nombres T1 et retrouvés portent uniquement sur les témoins identifiés. Additionner les quatre écarts MINUS dans ecarts_t0. Relever le nombre de contraintes non validées ou désactivées et les orphelines. Ne pas inscrire de zéro sans sortie vérifiée. Conserver les justificatifs avec la ligne source.
+
+~~~powershell
+python backup/mesurer_reprise.py preuves/05_reprise/private/mesures.csv
+~~~
+
+Le CSV de synthèse horodaté contient la fenêtre de perte et le délai observé en secondes. Les comparer aux objectifs RPO et RTO de l'exercice si ces objectifs sont définis. Ce calcul ne remplace pas un test de reprise.

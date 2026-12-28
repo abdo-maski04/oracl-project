@@ -1,4 +1,4 @@
--- Connecter avec APP_REPORTING (seulement des vues) : prouver R1/R2/R3.
+-- Connecter avec APP_REPORTING sur ORCL (seulement des vues) : prouver R1/R2/R3.
 SET LINESIZE 200
 PROMPT R1
 SELECT c.id_commande,c.date_commande,c.statut,
