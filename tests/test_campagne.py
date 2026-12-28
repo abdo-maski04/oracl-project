@@ -1,9 +1,34 @@
 """Tests unitaires isolés. Aucune connexion Oracle ni preuve de campagne."""
+import os
 import tempfile
 import unittest
 from unittest.mock import patch
 from pathlib import Path
 import campagne as c
+
+
+class OracleConnection(unittest.TestCase):
+    def test_local_default(self):
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(c.oracle_connection(c.OWNER), "APP_OWNER1@//127.0.0.1:1521/orcl")
+            os.environ["ORACLE_HOST"] = "  "
+            self.assertEqual(c.oracle_connection(c.OWNER), "APP_OWNER1@//127.0.0.1:1521/orcl")
+
+    def test_configured_host(self):
+        for host in ("192.0.2.10", "pc-labo.example.test", "localhost", "PC1"):
+            with self.subTest(host=host), patch.dict(os.environ, ORACLE_HOST=" " + host + " "):
+                for account in (c.OWNER, "APP_REPORTING", "APP_OPERATEUR"):
+                    self.assertEqual(c.oracle_connection(account), f"{account}@//{host}:1521/orcl")
+
+    def test_sysdba_ignores_host(self):
+        with patch.dict(os.environ, ORACLE_HOST="remote.example.test"):
+            self.assertEqual(c.oracle_connection(c.DBA), "/ as sysdba")
+
+    def test_reject_invalid_hosts(self):
+        for value in ("//pc", "pc:1521", "pc/orcl", "user@pc", "pc 1", "pc..lab", "999.0.0.1"):
+            with self.subTest(value=value), patch.dict(os.environ, ORACLE_HOST=value):
+                with self.assertRaisesRegex(ValueError, "ORACLE_HOST"):
+                    c.oracle_connection(c.OWNER)
 
 
 class Campaign(unittest.TestCase):

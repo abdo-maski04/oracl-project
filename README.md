@@ -12,6 +12,30 @@ Commencer par [les contrôles de reprise](admin/ORCL19.md), puis [les expérienc
 
 [Rapport technique de sept pages](rapport/Rapport_ORCL19.pdf) · [Synthèse des mesures](preuves/03_optimisation/synthese_avant.csv) · [Soutenance](preuves/06_soutenance/soutenance.md) · [Sécurité](preuves/04_securite/securite.md) · [Reprise](backup/RUNBOOK_RECUPERATION.md)
 
+## Serveur Oracle sous Windows
+
+Les lanceurs Oracle.cmd et Oracle.ps1 lisent la variable d’environnement ORACLE_HOST pour APP_OWNER1, APP_REPORTING et APP_OPERATEUR. Par défaut, une valeur absente ou vide utilise 127.0.0.1. Le port reste 1521 et le service reste orcl. Les collectes SYSDBA utilisent toujours l’authentification Windows locale sur PC1.
+
+Depuis PowerShell, remplacer le nom d’exemple par le nom DNS ou l’adresse IPv4 du serveur, sans préfixe, port, service ni identifiants. La première ligne configure la console actuelle. La seconde mémorise le réglage pour les nouvelles consoles Windows de cet utilisateur.
+
+~~~powershell
+$env:ORACLE_HOST = 'pc-labo.example.test'
+[Environment]::SetEnvironmentVariable('ORACLE_HOST', $env:ORACLE_HOST, 'User')
+~~~
+
+Pour revenir au serveur local, effacer la variable de la console et du profil utilisateur.
+
+~~~powershell
+Remove-Item Env:ORACLE_HOST -ErrorAction SilentlyContinue
+[Environment]::SetEnvironmentVariable('ORACLE_HOST', $null, 'User')
+~~~
+
+Le mot de passe se saisit uniquement dans l’invite masquée de SQL*Plus. Ne pas le stocker dans ORACLE_HOST, dans les fichiers de configuration ou dans Git. La commande suivante teste la construction des connexions sans démarrer Oracle.
+
+~~~powershell
+python tests/test_campagne.py OracleConnection -v
+~~~
+
 ## Structure
 
 | Chemin | Contenu |

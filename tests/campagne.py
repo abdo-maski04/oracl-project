@@ -2,6 +2,7 @@
 import argparse
 import csv
 import hashlib
+from ipaddress import IPv4Address
 import json
 import os
 import re
@@ -193,6 +194,21 @@ def revalidate(campaign):
     return int(summary(campaign)["apres"]["etat"] != "PASS")
 
 
+def oracle_connection(account):
+    """Construire la cible SQL*Plus sans secret. SYSDBA reste local."""
+    if account == DBA:
+        return "/ as sysdba"
+    host = os.environ.get("ORACLE_HOST", "").strip() or "127.0.0.1"
+    try:
+        IPv4Address(host)
+    except ValueError:
+        label = r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+        if (len(host) > 253 or re.fullmatch(r"[0-9.]+", host)
+                or not all(re.fullmatch(label, part) for part in host.split("."))):
+            raise ValueError("ORACLE_HOST doit contenir uniquement une adresse IPv4 ou un nom DNS") from None
+    return f"{account}@//{host}:1521/orcl"
+
+
 def run(step, campaign):
     if step == "revalider":
         return revalidate(campaign)
@@ -200,6 +216,7 @@ def run(step, campaign):
         summary(campaign)
         return 0
     folder, account, required, scripts = PHASES[step]
+    connection = oracle_connection(account)
     state = history(campaign)
     for previous in required:
         if state.get(previous, {}).get('etat') == 'PASS':
@@ -218,7 +235,6 @@ def run(step, campaign):
     script = raw.with_suffix(".sql")
     with script.open("x", encoding="utf8") as output:
         output.write(render(step, raw.relative_to(ROOT)))
-    connection = "/ as sysdba" if account == DBA else account+"@//127.0.0.1:1521/orcl"
     env = dict(os.environ, ORACLE_SID="ORCL", NLS_LANG="AMERICAN_AMERICA.AL32UTF8")
     print("SQL*Plus", account, step, flush=True)
     if account != DBA:
