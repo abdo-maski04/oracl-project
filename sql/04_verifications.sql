@@ -24,8 +24,13 @@ WHERE c.id_commande IS NULL;
 PROMPT === Periode de donnees ===
 SELECT MIN(date_commande) AS premiere, MAX(date_commande) AS derniere FROM commandes;
 PROMPT === Moyenne de lignes par commande ===
-SELECT ROUND(COUNT(*) / (SELECT COUNT(*) FROM commandes),2)
-AS moyenne_lignes FROM lignes_commande;
+SELECT ROUND(AVG(nb_lignes), 2) AS moyenne_lignes
+FROM (
+    SELECT c.id_commande, COUNT(l.id_commande) AS nb_lignes
+    FROM commandes c
+    LEFT JOIN lignes_commande l ON l.id_commande = c.id_commande
+    GROUP BY c.id_commande
+);
 PROMPT === Part des quantites pour les 20 pour cent de produits populaires ===
 SELECT ROUND(100 * SUM(CASE WHEN id_produit <= 1000 THEN quantite ELSE 0 END)
              / SUM(quantite), 2) AS pourcentage_quantite_populaire

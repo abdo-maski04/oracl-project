@@ -1,5 +1,6 @@
 """Tests hors Oracle. Lancer python tests/test_depot.py depuis la racine."""
 import re
+import sqlite3
 import subprocess
 import sys
 import unittest
@@ -14,6 +15,20 @@ def text(path):
 
 
 class Depot(unittest.TestCase):
+    def test_moyenne_lignes(self):
+        # Test de calcul hors Oracle, y compris les commandes sans ligne.
+        sql = text("sql/04_verifications.sql").split("=== Moyenne de lignes par commande ===")[1].split(";")[0]
+        db = sqlite3.connect(":memory:")
+        self.addCleanup(db.close)
+        db.executescript("CREATE TABLE commandes(id_commande INTEGER PRIMARY KEY);"
+                         "CREATE TABLE lignes_commande(id_commande INTEGER);")
+        self.assertEqual(db.execute(sql).fetchall(), [(None,)])
+        db.execute("INSERT INTO commandes VALUES (1), (2)")
+        db.execute("INSERT INTO lignes_commande VALUES (1), (1), (1)")
+        self.assertEqual(db.execute(sql).fetchall(), [(1.5,)])
+        db.execute("INSERT INTO lignes_commande VALUES (2), (2), (2)")
+        self.assertEqual(db.execute(sql).fetchall(), [(3.0,)])
+
     def test_sql_includes(self):
         for folder in ("admin", "backup", "mesures", "sql", "tests"):
             for path in (ROOT / folder).glob("*.sql"):
