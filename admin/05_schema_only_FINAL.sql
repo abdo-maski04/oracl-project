@@ -1,0 +1,5 @@
+-- EXECUTION FINALE, STRICTEMENT EN DERNIER, DBA PDB.
+-- Rend APP_OWNER1 incapable de se connecter directement.
+-- NE PAS ACTIVER pendant le developpement ni avant sauvegardes/tests.
+-- Pour restaurer l'authentification ensuite, DBA doit attribuer un mot de passe.
+-- ALTER USER APP_OWNER1 NO AUTHENTICATION;

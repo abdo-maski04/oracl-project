@@ -1,0 +1,130 @@
+# =====================================================
+# PROJET ORACLE 19c - GITIGNORE
+# =====================================================
+
+# 1. Fichiers temporaires et outils
+*.tmp
+*.temp
+*.swp
+*~
+~$*
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+__pycache__/
+*.pyc
+
+# 2. Journaux Oracle bruts et traces locales
+# Les preuves publiees doivent etre verifiees et
+# exportees au format .txt, .csv ou capture.
+*.log
+*.log.*
+*.lst
+*.out
+*.trc
+*.trm
+*.spool
+
+# 3. Donnees Oracle et sauvegardes
+*.dmp
+*.dump
+*.dbf
+*.bkp
+*.bak
+*.zip
+*.7z
+*.tar
+*.gz
+
+# 4. Guides locaux du reseau
+/PC1_SERVEUR.md
+/PC2_CLIENT.md
+
+# =====================================================
+# 5. PREUVES : dossiers de toutes les parties
+# =====================================================
+
+# Ignorer les nouveaux fichiers par defaut
+preuves/**
+
+# Autoriser les sous-dossiers
+!preuves/**/
+
+# Conserver les dossiers vides
+!preuves/**/.gitkeep
+
+# Autoriser les resultats textuels verifies
+!preuves/**/*.txt
+!preuves/**/*.csv
+!preuves/**/*.md
+
+# Autoriser les captures d'ecran
+!preuves/**/*.[pP][nN][gG]
+!preuves/**/*.[jJ][pP][gG]
+!preuves/**/*.[jJ][pP][eE][gG]
+!preuves/**/*.[wW][eE][bB][pP]
+
+# Autoriser les documents de preuves
+!preuves/**/*.[pP][dD][fF]
+
+# Ne jamais publier les dossiers prives ou bruts
+preuves/**/raw/
+preuves/**/prive/
+preuves/**/private/
+preuves/**/secrets/
+
+# =====================================================
+# 6. PROTECTION DES IDENTIFIANTS ET SECRETS
+# Ces exclusions doivent rester en dernier.
+# =====================================================
+
+.env
+.env.*
+*.env
+*.env.*
+
+*password*
+*PASSWORD*
+*mot_de_passe*
+*credentials*
+*CREDENTIALS*
+*secret*
+*SECRET*
+
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.sso
+*.ora
+
+wallet*/
+**/wallet/
+**/wallet/**
+
+# =====================================================
+# FIN
+# =====================================================
+
+# Releves historiques de PC1 : comptes, chemins et adresses internes.
+/preuves/00_reseau/01_diagnostic_pc1.md
+/preuves/00_reseau/DIAGNOSTIC_DOCKER_23AI.md
+/preuves/00_reseau/DIAGNOSTIC_ORACLE_DECISION.md
+/preuves/00_reseau/ENV_READY.md
+/preuves/00_reseau/ENV_STATUS.md
+/preuves/02_administration/01_preconditions_OK.PNG
+
+# Sorties de session et metadonnees locales, jamais a publier automatiquement
+preuves/**/sessions/
+preuves/**/brut/
+*.dmp.*
+*.bundle
+*.vhdx
+*.sqlnet
+*.p7b
+*.p8
+*.jks
+*.kdbx
+*.local

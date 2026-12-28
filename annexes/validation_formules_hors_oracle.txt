@@ -1,0 +1,6 @@
+Contrôle des formules effectué en Python/Numpy (PAS une execution Oracle) :
+200 000 commandes, 3 lignes par commande => 600 000 lignes
+Produit unique dans une commande pour les 3 positions (aucun doublon)
+10 000 commandes au statut ANNULEE / 200 000 = 5 %
+Part des quantités des 1000 premiers produits : 80.00 % selon les formules
+Cette simulation ne remplace PAS la preuve Oracle; remplir les logs et rapport à partir des scripts SQL.

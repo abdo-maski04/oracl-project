@@ -1,0 +1,2 @@
+# Éléments vérifiés dans les sorties locales
+La capture 01_preconditions_OK.PNG montre CONTROLES_OK à 1 sous 19.3. Le relevé 02_tablespace.lst indique TS_PROJET_ORACLE ONLINE, 576 Mio et AUTOEXTENSIBLE NO. Le relevé 03_comptes.lst décrit APP_OWNER, APP_OPERATEUR et APP_REPORTING verrouillés sans authentification à cette étape. Aucun de ces relevés ne valide le quota ou le profil actuel de APP_OWNER1. Contrôle actuel — NON TESTÉ. Les journaux et chemins machine restent locaux.

@@ -1,0 +1,5 @@
+-- Proposition DBA uniquement, aucun GRANT automatique.
+-- DBA ORCL, apres import du dump dans APP_RESTORE.
+-- GRANT SELECT ON APP_RESTORE.COMMANDES TO APP_OWNER1;
+-- GRANT SELECT ON APP_RESTORE.LIGNES_COMMANDE TO APP_OWNER1;
+-- Pas de grants ANY; droits controles, a retirer apres recovery.

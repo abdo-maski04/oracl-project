@@ -1,0 +1,2 @@
+# Vérification du verrouillage
+Lire les limites effectives et le statut avec admin/verifier_orcl19.sql et admin/03_audit_verifier.sql. Conserver le seuil, la durée et les événements de verrouillage déjà présents sur les seuls comptes du projet. Aucun essai de mot de passe automatisé. Une démonstration de blocage exige un compte de test isolé et l'accord du DBA. Sans sortie constatant le blocage, marquer NON TESTÉ.

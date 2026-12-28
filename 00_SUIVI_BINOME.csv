@@ -1,0 +1,11 @@
+id;etape;responsable;etat;preuve_attendue;date_validation;notes
+00;Serveur Oracle local et listener;A;NON TESTÉ;Sortie listener + service + ORCL;;
+01;Reseau PC1 vers PC2;A+B;NON TESTÉ;TCP True et connexion SQL Developer;;
+02;Utilisateur APP_OWNER1 et quota;A;NON TESTÉ;Privileges, ORCL, quota;;
+03;Installation application 5 tables;A;Comptages confirmés;installation_application.log + 5 COUNT;;
+04;Vues et fonctions;A;NON TESTÉ;installation_fonctions.log + tests;;
+05;Roles et profils;A+B;NON TESTÉ;GRANTs et acces autorise/refuse;;
+06;Optimisation R1 R2 R3;B;Référence validée;Plans + mesures 5 fois + medians;;
+07;Audit et securite;A+B;NON TESTÉ;politiques et traces;;
+08;Export et reprise T0/T1;A;NON TESTÉ;dmp, logs, RTO/RPO;;
+09;Reconstruction et livrables;A+B;NON TESTÉ;ZIP, rapport, demo;;

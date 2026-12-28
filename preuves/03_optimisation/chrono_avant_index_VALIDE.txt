@@ -1,0 +1,30 @@
+MESURE;cas;execution;ms;lignes;checksum                                                                                                                                                                 
+MESURE;R1_GROS;1;179.000;20;20689,94                                                                                                                                                                    
+MESURE;R1_GROS;2;226.000;20;20689,94                                                                                                                                                                    
+MESURE;R1_GROS;3;267.000;20;20689,94                                                                                                                                                                    
+MESURE;R1_GROS;4;242.000;20;20689,94                                                                                                                                                                    
+MESURE;R1_GROS;5;226.000;20;20689,94                                                                                                                                                                    
+MESURE;R1_TYP;1;199.000;4;3352,56                                                                                                                                                                       
+MESURE;R1_TYP;2;247.000;4;3352,56                                                                                                                                                                       
+MESURE;R1_TYP;3;219.000;4;3352,56                                                                                                                                                                       
+MESURE;R1_TYP;4;257.000;4;3352,56                                                                                                                                                                       
+MESURE;R1_TYP;5;247.000;4;3352,56                                                                                                                                                                       
+MESURE;R2_1MOIS;1;343.000;30;20489176,48                                                                                                                                                                
+MESURE;R2_1MOIS;2;331.000;30;20489176,48                                                                                                                                                                
+MESURE;R2_1MOIS;3;329.000;30;20489176,48                                                                                                                                                                
+MESURE;R2_1MOIS;4;271.000;30;20489176,48                                                                                                                                                                
+MESURE;R2_1MOIS;5;333.000;30;20489176,48                                                                                                                                                                
+MESURE;R2_12MOIS;1;774.000;360;101180428,01                                                                                                                                                             
+MESURE;R2_12MOIS;2;748.000;360;101180428,01                                                                                                                                                             
+MESURE;R2_12MOIS;3;723.000;360;101180428,01                                                                                                                                                             
+MESURE;R2_12MOIS;4;798.000;360;101180428,01                                                                                                                                                             
+MESURE;R2_12MOIS;5;824.000;360;101180428,01                                                                                                                                                             
+MESURE;R3_3MOIS;1;355.000;10;10472                                                                                                                                                                      
+MESURE;R3_3MOIS;2;356.000;10;10472                                                                                                                                                                      
+MESURE;R3_3MOIS;3;369.000;10;10472                                                                                                                                                                      
+MESURE;R3_3MOIS;4;366.000;10;10472                                                                                                                                                                      
+MESURE;R3_3MOIS;5;407.000;10;10472                                                                                                                                                                      
+
+Procédure PL/SQL terminée avec succès.
+
+Ecoulé : 00 :00 :11.55

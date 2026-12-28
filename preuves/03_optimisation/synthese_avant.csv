@@ -1,0 +1,6 @@
+phase;cas;n;lignes;somme;moyenne_ms;mediane_ms;min_ms;max_ms;gain_moy_pct_vs_avant;gain_med_pct_vs_avant;gain_med_pct_vs_index
+avant;R1_GROS;5;20;20689.94;228;226.000;179.000;267.000;;;
+avant;R1_TYP;5;4;3352.56;233.8;247.000;199.000;257.000;;;
+avant;R2_1MOIS;5;30;20489176.48;321.4;331.000;271.000;343.000;;;
+avant;R2_12MOIS;5;360;101180428.01;773.4;774.000;723.000;824.000;;;
+avant;R3_3MOIS;5;10;10472;370.6;366.000;355.000;407.000;;;
