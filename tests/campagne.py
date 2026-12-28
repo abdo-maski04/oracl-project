@@ -1,0 +1,204 @@
+"""Une seule phase par invocation. Connexion interactive native SQL*Plus."""
+import argparse
+import csv
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+from datetime import datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "mesures"))
+from analyser import BASE, extract
+from cout import timings
+
+OWNER = "APP_OWNER1"
+DBA = "SYS"
+ERROR = re.compile(r"\b(?:ORA|PLS|SP2|TNS|LRM)-\d{3,6}\b")
+# dossier, compte, prérequis, scripts (liste fermée)
+PHASES = {
+    "reseau": ("00_reseau", OWNER, (), ["tests/reseau.sql"]),
+    "installation": ("01_installation", OWNER, (), ["tests/etat_installation.sql"]),
+    "administration": ("02_administration", DBA, (), ["admin/verifier_orcl19.sql"]),
+    "reporting": ("04_securite", "APP_REPORTING", (), ["tests/test_role_reporting.sql",
+                                                         "tests/test_reporting_r1_r2_r3.sql"]),
+    "operateur": ("04_securite", "APP_OPERATEUR", (), ["tests/test_role_operateur.sql"]),
+    "liaison": ("04_securite", OWNER, ("installation",), ["sql/07_test_injection.sql"]),
+    "audit": ("04_securite", DBA, (), ["admin/03_audit_verifier.sql"]),
+    "reprise": ("05_reprise", DBA, (), ["backup/00_directory_admin.sql"]),
+    "avant": ("03_optimisation", OWNER, ("installation",), ["mesures/01_plans_reference.sql",
+                                                           "mesures/06_cout_index_insertion.sql"]),
+    "apres": ("03_optimisation", OWNER, ("avant",), ["mesures/03_plans_apres_index.sql",
+                                                       "mesures/02_mesurer_5fois.sql",
+                                                       "mesures/06_cout_index_insertion.sql"]),
+    "reecriture": ("03_optimisation", OWNER, ("apres",), ["sql/11_equivalence.sql",
+                                                          "mesures/04_plan_r1_recrit.sql",
+                                                          "mesures/05_mesurer_r1_recrit.sql"]),
+}
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def expand(path):
+    """Conserver le SQL original et centraliser la fermeture de session et le spool."""
+    lines = []
+    for line in path.read_text(encoding="utf-8-sig").splitlines():
+        cmd = line.strip().lower()
+        if cmd.startswith("@@"):
+            child = (path.parent / line.strip()[2:]).resolve()
+            child.relative_to(ROOT)
+            lines.append(expand(child))
+        elif cmd and not cmd.startswith(("spool ", "exit success", "--", "set transaction read only")):
+            lines.append(line)
+    return "\n".join(lines)
+
+
+def render(step, raw):
+    folder, account, _, sources = PHASES[step]
+    query = []
+    for name in sources:
+        body = expand(ROOT / name)
+        if re.search(r"(?im)^\s*(drop|truncate|delete|grant|revoke|alter|create|commit|connect|host|start|@|!)\b", body):
+            raise ValueError("Instruction non autorisee dans " + name)
+        query.append("prompt SOURCE " + name + "\n" + body)
+    mode = "set transaction read only;" if step in ("reseau", "installation", "liaison", "reprise", "audit", "administration") else ""
+    return f"""whenever oserror exit failure rollback
+whenever sqlerror exit failure rollback
+set echo off verify off feedback on serveroutput on size unlimited sqlblanklines on
+set define on linesize 240 trimspool on pagesize 200
+spool {raw.as_posix()} create
+{mode}
+begin
+ if user <> '{account}' or upper(sys_context('USERENV','DB_NAME')) <> 'ORCL'
+ or sys_context('USERENV','CURRENT_SCHEMA') <> user then
+ raise_application_error(-20188,'Session inattendue');
+ end if;
+ dbms_output.put_line('SESSION_OK;{step};'||user||';'||to_char(systimestamp,'YYYY-MM-DD HH24:MI:SS TZH:TZM'));
+end;
+/
+""" + "\n".join(query) + f"""
+prompt FIN_PHASE_{step}
+spool off
+exit success rollback
+"""
+
+
+def validate(step, path):
+    text = path.read_bytes().decode("latin1")
+    if ERROR.search(text):
+        raise ValueError(" ".join(sorted(set(ERROR.findall(text)))))
+    if f"SESSION_OK;{step};{PHASES[step][1]};" not in text or "FIN_PHASE_"+step not in text:
+        raise ValueError("Session ou fin de script non confirmee")
+    needed = {"installation": ["FIN_VOLUMES_OK"], "administration": ["FIN_CONTROLES_ORCL19"],
+              "liaison": ["PASS lignes=1", "PASS lignes=0"],
+              "reporting": ["FIN_TEST_ROLE", "Refus lecture", "Refus UPDATE"],
+              "operateur": ["FIN_TEST_ROLE", "Refus lecture", "Refus UPDATE"]}
+    if any(token not in text for token in needed.get(step, [])):
+        raise ValueError("Resultat attendu absent")
+    if step in ("avant", "apres", "reecriture"):
+        count = 2 if step == "reecriture" else 5
+        if len(re.findall(r"Plan hash value:\s*\d+", text, re.I)) != count:
+            raise ValueError("Nombre de plans inattendu")
+        if step != "reecriture":
+            timings(path, "NON" if step == "avant" else "OUI")
+        if step == "reecriture":
+            for name in ("ORIG_MOINS_REWRITE", "REWRITE_MOINS_ORIG"):
+                if re.findall(r"(?m)^\s*"+name+r"\s+(\d+)", text) != ["0","0"]:
+                    raise ValueError("Equivalence non prouvee")
+        if step != "avant":
+            extract(path.read_bytes(), step == "reecriture", extract(BASE.read_bytes()))
+
+
+def home(step):
+    return ROOT / "preuves" / PHASES[step][0]
+
+
+def history(campaign):
+    state = {}
+    for key in PHASES:
+        for info in sorted((home(key) / "sessions" / campaign).glob(key + "_*.json")):
+            item = json.loads(info.read_text(encoding="utf8"))
+            raw = info.with_suffix(".lst")
+            if item["etat"] == "PASS" and (not raw.exists() or digest(raw) != item["sha256"]):
+                item.update(etat="FAIL", detail="Sortie absente ou modifiee")
+            state[key] = item
+    return state
+
+
+def summary(campaign):
+    state = history(campaign)
+    print("Campagne", campaign)
+    for key in PHASES:
+        item = state.get(key, {})
+        print(f"{key:16} {item.get('etat', 'NON TESTÉ'):10} {item.get('detail','')}")
+    return state
+
+
+def run(step, campaign):
+    if step == "bilan":
+        summary(campaign)
+        return 0
+    folder, account, required, scripts = PHASES[step]
+    state = history(campaign)
+    for previous in required:
+        if state.get(previous, {}).get("etat") != "PASS":
+            raise ValueError("Prerequis manquant : "+previous)
+    if step in ("avant","apres","reecriture"):
+        if state.get(step, {}).get("etat") == "PASS":
+            raise ValueError("Phase deja validee. Utiliser une campagne distincte.")
+        subprocess.run([sys.executable, "mesures/analyser.py"], check=True, stdout=subprocess.DEVNULL)
+    now = datetime.now().astimezone()
+    label = step+"_"+now.strftime("%Y%m%d_%H%M%S_%f")
+    target = home(step) / "sessions" / campaign
+    target.mkdir(parents=True, exist_ok=True)
+    raw = target / (label+".lst")
+    script = raw.with_suffix(".sql")
+    with script.open("x", encoding="utf8") as output:
+        output.write(render(step, raw.relative_to(ROOT)))
+    connection = "/ as sysdba" if account == DBA else account+"@//127.0.0.1:1521/orcl"
+    env = dict(os.environ, ORACLE_SID="ORCL", NLS_LANG="AMERICAN_AMERICA.AL32UTF8")
+    print("SQL*Plus", account, step, flush=True)
+    if account != DBA:
+        print("Mot de passe SQL*Plus (saisie masquee, puis Entree) :", flush=True)
+    result = {"date": now.isoformat(), "compte": account, "etape": step, "scripts": scripts,
+              "sortie": raw.relative_to(ROOT).as_posix(), "etat": "FAIL", "detail": ""}
+    try:
+        # stdin reste le terminal de l'utilisateur. Ne conserver que les codes d'erreur du client.
+        proc = subprocess.run(["sqlplus.exe", "-L", "-S", connection, "@"+script.relative_to(ROOT).as_posix()],
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
+        codes = sorted(set(ERROR.findall(proc.stdout.decode("latin1"))))
+        if codes or proc.returncode:
+            raise ValueError(" ".join(codes) or f"SQLPlus code {proc.returncode}")
+        validate(step, raw)
+        result.update(etat="PASS", detail="Collecte uniquement" if step in ("administration","audit","reprise") else "Controles verifies")
+    except (OSError, ValueError, ArithmeticError) as exc:
+        result["detail"] = str(exc) if not isinstance(exc,OSError) else "Client ou sortie indisponible"
+    result["sha256"] = digest(raw) if raw.exists() else ""
+    raw.with_suffix(".json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf8")
+    with (home(step) / (label+".csv")).open("x", newline="", encoding="utf8") as output:
+        fields = ["date","compte","etape","scripts","etat","detail","sha256"]
+        writer = csv.DictWriter(output, fields, delimiter=";", extrasaction="ignore")
+        writer.writeheader()
+        writer.writerow(dict(result, scripts=" + ".join(scripts)))
+    print(raw.relative_to(ROOT) if raw.exists() else "Pas de spool Oracle")
+    summary(campaign)
+    return int(result["etat"] != "PASS")
+
+
+if __name__ == "__main__":
+    os.chdir(ROOT)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("etape", choices=["bilan", *PHASES], nargs="?", default="bilan")
+    parser.add_argument("--campagne", default="orcl19")
+    args = parser.parse_args()
+    if not re.fullmatch(r"[a-zA-Z0-9_-]{1,32}",args.campagne):
+        parser.error("Identifiant de campagne invalide")
+    try:
+        sys.exit(run(args.etape, args.campagne))
+    except (ValueError, OSError, subprocess.CalledProcessError) as exc:
+        sys.exit("NON TESTÉ : "+str(exc))
