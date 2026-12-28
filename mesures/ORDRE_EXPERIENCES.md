@@ -1,4 +1,19 @@
-# Expérience sur ORCL
+# Campagne sur PC1
+
+Utiliser le lanceur pour le parcours normal. Le détail des scripts ci-dessous sert à auditer les étapes, sans les relancer en double. Le compte APP_OWNER1 doit être disponible, sans transaction ouverte. Le jeu de données doit rester stable. Un seul membre pilote les mesures pendant une fenêtre convenue avec le binôme.
+
+1. Lancer .\Oracle.cmd installation, puis .\Oracle.cmd avant seulement après vérification des triggers et autorisation des lots d'essai annulés. Ne pas exécuter si l'index existe. Les 25 temps anciens restent la référence. Les plans recueillis aujourd'hui sont estimés et ne reconstituent pas les plans réellement employés lors des mesures historiques.
+2. Examiner le journal avant et le quota. Contrôler les cinq plans et les lots avec index_present=NON. Le lanceur ne crée aucun index. Après validation de la référence et coordination du changement persistant, lancer séparément la commande suivante une seule fois et quitter SQL*Plus après le contrôle du segment.
+
+~~~powershell
+sqlplus -L APP_OWNER1@//127.0.0.1:1521/orcl '@sql/10_indexes_candidats.sql'
+~~~
+
+3. Exécuter .\Oracle.cmd apres puis, si les temps et sommes concordent, .\Oracle.cmd reecriture. Contrôler les quatre différences MINUS nulles. Chaque étape validée B ou C produit les CSV horodatés temps, plans et insertions dans preuves/03_optimisation. Les gains de durée sont positifs quand les temps baissent. Le surcoût d'écriture est positif quand les temps augmentent.
+4. La phase 07 exécute les mêmes scénarios hors chronométrage et relève les différences de session logical reads via V$MYSTAT et V$STATNAME. Le coût de consultation du compteur peut être inclus. Il ne s'agit pas de lectures physiques ou d'un plan réel. Si les vues sont interdites, les lectures restent NON TESTÉES, sans changement de privilèges. Le hash compare les plans estimés. Examiner aussi les opérations, les filtres et les coûts dans les journaux.
+5. Les essais passent par la même campagne locale. Un dossier perdu ou modifié invalide la comparaison. Ne pas tenter de reconstruire une référence antérieure par suppression d'index.
+
+## Détail technique des scripts
 
 La référence contient 25 temps validés. Ne pas la rejouer. Chaque script de mesure écrit un journal local horodaté dans preuves/03_optimisation/. Ouvrir SQL*Plus depuis la racine avec sqlplus -L APP_OWNER1@//127.0.0.1:1521/orcl. Saisir le secret uniquement dans l'invite masquée. Utiliser une session neuve sans transaction en attente. Conserver les mêmes données, paramètres, statistiques de tables et conditions de charge. Fixer avec le binôme une fenêtre sans écritures ni autre DDL.
 

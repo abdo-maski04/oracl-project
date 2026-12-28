@@ -43,7 +43,44 @@ class Campaign(unittest.TestCase):
 
     def test_order(self):
         self.assertEqual(c.PHASES["apres"][2], ("avant",))
-        self.assertEqual(c.PHASES["reecriture"][2], ("apres",))
+        self.assertEqual(c.PHASES["reecriture"][2], ("avant","apres"))
+
+
+
+    def test_comparison_in_temporary_directory(self):
+        # Parsing uniquement. Donnees de test en dossier temporaire, hors preuves.
+        import csv
+        from analyser import extract, BASE
+        ref = extract(BASE.read_bytes())
+        bench, reads, rewrite = [], [], []
+        for i, (key, runs) in enumerate(ref.items(), 1):
+            for run, (ms, size, total) in runs.items():
+                bench.append(f"MESURE;{key};{run};{ms};{size};{total}")
+                reads.append(f"LECTURES;{i};{run};{i};{size};{total}")
+                if i < 3:
+                    client = (51, 18404)[i-1]
+                    rewrite.append(f"R1_REWRITE;{client};{run};{ms};{size};{total}")
+        with tempfile.TemporaryDirectory() as folder:
+            logs = {}
+            for name,flag in (("avant","NON"),("apres","OUI"),("reecriture","")):
+                logs[name] = Path(folder)/(name+".lst")
+                rows = ["Plan hash value: 1"]*(5 if flag else 2)
+                if flag:
+                    rows += reads + ["INSERT_10000_COMMANDES;ms=1;index_present="+flag]*5
+                if name == "apres":
+                    rows += bench
+                if not flag:
+                    rows += rewrite
+                logs[name].write_text("\n".join(rows))
+            c.compare(logs,Path(folder)/"unit")
+            with (Path(folder)/"unit_temps.csv").open() as f:
+                records = list(csv.DictReader(f,delimiter=";"))
+            self.assertEqual(len(records),12)
+            self.assertEqual(float(records[-1]["gain_med_pct_vs_avant"]),0)
+            self.assertEqual(c.readings("\n".join(reads))["R3_3MOIS"],5)
+            self.assertIsNone(c.readings("LECTURES_INDISPONIBLES;-942"))
+            with self.assertRaises(ValueError):
+                c.readings("\n".join(reads[1:]))
 
 
 if __name__ == "__main__":

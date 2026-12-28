@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "mesures"))
 from analyser import BASE, extract
 from cout import timings
+from comparer import readings, compare
 
 OWNER = "APP_OWNER1"
 DBA = "SYS"
@@ -30,11 +31,11 @@ PHASES = {
     "audit": ("04_securite", DBA, (), ["admin/03_audit_verifier.sql"]),
     "reprise": ("05_reprise", DBA, (), ["backup/00_directory_admin.sql"]),
     "avant": ("03_optimisation", OWNER, ("installation",), ["mesures/01_plans_reference.sql",
-                                                           "mesures/06_cout_index_insertion.sql"]),
+                                                           "mesures/06_cout_index_insertion.sql", "mesures/07_lectures.sql"]),
     "apres": ("03_optimisation", OWNER, ("avant",), ["mesures/03_plans_apres_index.sql",
                                                        "mesures/02_mesurer_5fois.sql",
-                                                       "mesures/06_cout_index_insertion.sql"]),
-    "reecriture": ("03_optimisation", OWNER, ("apres",), ["sql/11_equivalence.sql",
+                                                       "mesures/06_cout_index_insertion.sql", "mesures/07_lectures.sql"]),
+    "reecriture": ("03_optimisation", OWNER, ("avant","apres"), ["sql/11_equivalence.sql",
                                                           "mesures/04_plan_r1_recrit.sql",
                                                           "mesures/05_mesurer_r1_recrit.sql"]),
 }
@@ -105,6 +106,7 @@ def validate(step, path):
         if len(re.findall(r"Plan hash value:\s*\d+", text, re.I)) != count:
             raise ValueError("Nombre de plans inattendu")
         if step != "reecriture":
+            readings(text)
             timings(path, "NON" if step == "avant" else "OUI")
         if step == "reecriture":
             for name in ("ORIG_MOINS_REWRITE", "REWRITE_MOINS_ORIG"):
@@ -146,6 +148,8 @@ def run(step, campaign):
     folder, account, required, scripts = PHASES[step]
     state = history(campaign)
     for previous in required:
+        if state.get(previous, {}).get('etat') == 'PASS':
+            validate(previous, ROOT / state[previous]['sortie'])
         if state.get(previous, {}).get("etat") != "PASS":
             raise ValueError("Prerequis manquant : "+previous)
     if step in ("avant","apres","reecriture"):
@@ -175,8 +179,14 @@ def run(step, campaign):
         if codes or proc.returncode:
             raise ValueError(" ".join(codes) or f"SQLPlus code {proc.returncode}")
         validate(step, raw)
+        if step in ("apres","reecriture"):
+            paths = {name: ROOT / state[name]['sortie'] for name in ("avant","apres") if name != step}
+            paths[step] = raw
+            compare(paths, home(step) / label)
         result.update(etat="PASS", detail="Collecte uniquement" if step in ("administration","audit","reprise") else "Controles verifies")
-    except (OSError, ValueError, ArithmeticError) as exc:
+        if step in ("avant","apres") and "LECTURES_INDISPONIBLES" in raw.read_bytes().decode("latin1"):
+            result["detail"] = "Temps et plans verifies, lectures NON TESTÉES"
+    except (OSError, ValueError, ArithmeticError, subprocess.CalledProcessError) as exc:
         result["detail"] = str(exc) if not isinstance(exc,OSError) else "Client ou sortie indisponible"
     result["sha256"] = digest(raw) if raw.exists() else ""
     raw.with_suffix(".json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf8")
