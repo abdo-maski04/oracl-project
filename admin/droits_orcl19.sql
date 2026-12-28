@@ -30,9 +30,18 @@ begin
  if n<>11 then raise_application_error(-20109,'Verifier tables, vues et procedure liee'); end if;
  select count(*) into n from dba_roles where role in ('ROLE_REPORTING','ROLE_OPERATEUR');
  if n<>2 then raise_application_error(-20110,'Roles absents'); end if;
- select count(*) into n from dba_role_privs where granted_role in ('ROLE_OPERATEUR','ROLE_REPORTING')
- and grantee not in ('APP_OPERATEUR','APP_REPORTING');
- if n>0 then raise_application_error(-20111,'Roles partages, revoir les droits'); end if;
+
+ -- Seul SYS peut administrer ces roles. Chaque client garde son role sans delegation.
+ select count(*) into n from dba_role_privs
+ where granted_role in ('ROLE_OPERATEUR','ROLE_REPORTING')
+   and (grantee is null or admin_option is null or not (
+     (grantee='SYS' and admin_option='YES')
+     or (grantee='APP_OPERATEUR' and granted_role='ROLE_OPERATEUR' and admin_option='NO')
+     or (grantee='APP_REPORTING' and granted_role='ROLE_REPORTING' and admin_option='NO')
+   ));
+ if n>0 then
+   raise_application_error(-20111,'Beneficiaire, role ou option administration non autorise');
+ end if;
 end;
 /
 GRANT SELECT ON APP_OWNER1.PRODUITS TO ROLE_OPERATEUR;

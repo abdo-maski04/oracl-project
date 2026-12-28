@@ -101,6 +101,41 @@ class Depot(unittest.TestCase):
                     invalid[field] = wrong
                     self.assertEqual(errors([invalid, other]), [code])
 
+    def test_beneficiaires_roles(self):
+        # Exécuter le filtre SQL réel avec des attributions fictives en mémoire.
+        block = text("admin/droits_orcl19.sql").split("\nGRANT ", 1)[0]
+        check = re.search(
+            r"select count\(\*\) into n from dba_role_privs\s+where ([^;]+);"
+            r"\s*if n>0 then\s*raise_application_error\(-20111,", block, re.I)
+        self.assertIsNotNone(check)
+        db = sqlite3.connect(":memory:")
+        self.addCleanup(db.close)
+        db.execute("CREATE TABLE dba_role_privs(grantee, granted_role, admin_option)")
+        query = "SELECT COUNT(*) FROM dba_role_privs WHERE " + check.group(1)
+        roles = ("ROLE_OPERATEUR", "ROLE_REPORTING")
+        db.executemany("INSERT INTO dba_role_privs VALUES ('SYS', ?, 'YES')",
+                       [(role,) for role in roles])
+        self.assertEqual(db.execute(query).fetchone()[0], 0)
+        expected = {("APP_OPERATEUR", roles[0], "NO"), ("APP_REPORTING", roles[1], "NO")}
+        db.executemany("INSERT INTO dba_role_privs VALUES (?,?,?)", expected)
+        db.execute("INSERT INTO dba_role_privs VALUES ('AUTRE', 'ROLE_HORS_PROJET', 'YES')")
+        self.assertEqual(db.execute(query).fetchone()[0], 0)
+        for role in roles:
+            for account in ("SYS", "SYSTEM", "APP_OPERATEUR", "APP_REPORTING", "PUBLIC", "AUTRE_ROLE", None):
+                for option in ("YES", "NO", None):
+                    row = (account, role, option)
+                    allowed = row in expected or (account == "SYS" and option == "YES")
+                    with self.subTest(attribution=row):
+                        db.execute("SAVEPOINT essai")
+                        db.execute("INSERT INTO dba_role_privs VALUES (?,?,?)", row)
+                        self.assertEqual(db.execute(query).fetchone()[0], 0 if allowed else 1)
+                        db.execute("ROLLBACK TO essai")
+
+    def test_grants_roles_separes(self):
+        grants = re.findall(r"^GRANT ROLE_.*$", text("admin/droits_orcl19.sql"), re.M | re.I)
+        self.assertCountEqual(grants, ["GRANT ROLE_OPERATEUR TO APP_OPERATEUR;",
+                                       "GRANT ROLE_REPORTING TO APP_REPORTING;"])
+
     def test_reporting(self):
         grants = [s for s in text("admin/droits_orcl19.sql").upper().splitlines()
                   if s.startswith("GRANT ") and s.endswith(" TO ROLE_REPORTING;")]
