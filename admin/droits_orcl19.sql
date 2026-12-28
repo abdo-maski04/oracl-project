@@ -1,4 +1,4 @@
--- Apres installation uniquement, comptes toujours verrouilles pour les clients.
+-- Apres installation : reporting actif, operateur encore verrouille sans authentification.
 whenever sqlerror exit failure rollback
 set define off
 declare
@@ -6,8 +6,23 @@ declare
 begin
  select count(*) into n from v$database where name='ORCL' and cdb='NO' and open_mode='READ WRITE';
  if n<>1 then raise_application_error(-20107,'Mauvaise cible'); end if;
- select count(*) into n from dba_users where username in ('APP_OPERATEUR','APP_REPORTING') and default_tablespace='TS_PROJET_ORACLE' and profile='PROFIL_APPLI' and authentication_type='NONE' and account_status='LOCKED';
- if n<>2 then raise_application_error(-20108,'Clients inattendus'); end if;
+
+ select count(*) into n from dba_users
+ where username='APP_REPORTING'
+   and account_status='OPEN' and authentication_type='PASSWORD'
+   and default_tablespace='TS_PROJET_ORACLE' and profile='PROFIL_APPLI';
+ if n<>1 then
+   raise_application_error(-20108,'APP_REPORTING absent ou non conforme : OPEN/PASSWORD, TS_PROJET_ORACLE, PROFIL_APPLI attendus');
+ end if;
+
+ select count(*) into n from dba_users
+ where username='APP_OPERATEUR'
+   and account_status='LOCKED' and authentication_type='NONE'
+   and default_tablespace='TS_PROJET_ORACLE' and profile='PROFIL_APPLI';
+ if n<>1 then
+   raise_application_error(-20112,'APP_OPERATEUR absent ou non conforme : LOCKED/NONE, TS_PROJET_ORACLE, PROFIL_APPLI attendus');
+ end if;
+
  select count(*) into n from dba_objects where owner='APP_OWNER1' and status='VALID' and
  ((object_type='TABLE' and object_name in ('CLIENTS','PRODUITS','COMMANDES','LIGNES_COMMANDE','CATEGORIES'))
  or (object_type='VIEW' and object_name in ('V_REPORT_COMMANDES','V_REPORT_LIGNES','V_REPORT_PRODUITS','V_REPORT_CATEGORIES','V_REPORT_CLIENTS_ANONYMES'))

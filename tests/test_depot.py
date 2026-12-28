@@ -69,6 +69,38 @@ class Depot(unittest.TestCase):
             self.assertEqual(set(re.findall(r"id_client=(\d+)", sql)), {"51", "18404"})
         self.assertEqual(text("sql/11_equivalence.sql").count(" MINUS "), 4)
 
+    def test_preconditions_comptes(self):
+        # Tester les filtres SQL réels sans exécuter le PL/SQL ni les GRANT.
+        block = text("admin/droits_orcl19.sql").split("\nGRANT ", 1)[0]
+        checks = re.findall(
+            r"select count\(\*\) into n from dba_users\s+where ([^;]+);"
+            r"\s*if n<>1 then\s*raise_application_error\((-\d+),", block, re.I)
+        self.assertEqual(len(checks), 2)
+        db = sqlite3.connect(":memory:")
+        self.addCleanup(db.close)
+        db.execute("CREATE TABLE dba_users(username, account_status, authentication_type, "
+                   "default_tablespace, profile)")
+        accounts = [
+            ("APP_REPORTING", "OPEN", "PASSWORD", "TS_PROJET_ORACLE", "PROFIL_APPLI"),
+            ("APP_OPERATEUR", "LOCKED", "NONE", "TS_PROJET_ORACLE", "PROFIL_APPLI"),
+        ]
+
+        def errors(rows):
+            db.execute("DELETE FROM dba_users")
+            db.executemany("INSERT INTO dba_users VALUES (?,?,?,?,?)", rows)
+            return [code for predicate, code in checks
+                    if db.execute("SELECT COUNT(*) FROM dba_users WHERE " + predicate).fetchone()[0] != 1]
+
+        self.assertEqual(errors(accounts), [])
+        for i, code in enumerate(("-20108", "-20112")):
+            other = accounts[1-i]
+            self.assertEqual(errors([other]), [code])
+            for field, wrong in [(1, other[1]), (2, other[2]), (3, "USERS"), (4, "DEFAULT")]:
+                with self.subTest(account=accounts[i][0], field=field):
+                    invalid = list(accounts[i])
+                    invalid[field] = wrong
+                    self.assertEqual(errors([invalid, other]), [code])
+
     def test_reporting(self):
         grants = [s for s in text("admin/droits_orcl19.sql").upper().splitlines()
                   if s.startswith("GRANT ") and s.endswith(" TO ROLE_REPORTING;")]
