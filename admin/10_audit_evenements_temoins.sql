@@ -1,3 +1,5 @@
+prompt BLOQUE - validation explicite requise, voir FINALISATION_TECHNIQUE.md
+exit failure rollback
 @@../sql/garde_projet.sql
 -- APP_OWNER1, apres activation des politiques, sur jeu de donnees synthetiques.
 -- Ces deux instructions sont annulees : audit possible meme si transaction

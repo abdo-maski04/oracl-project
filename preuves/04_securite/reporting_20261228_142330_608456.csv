@@ -1,0 +1,2 @@
+date;compte;etape;scripts;etat;detail;sha256
+2026-12-28T14:23:30.608456+01:00;APP_REPORTING;reporting;tests/test_role_reporting.sql + tests/confidentialite.sql + tests/test_reporting_r1_r2_r3.sql;PASS;Controles verifies;6a70b40f68309e35d7d3d0d47f4f57fdb033ddb755ddd4aa2270a92dd8759375

@@ -3,6 +3,13 @@
 -- Executer une fois AVANT sa creation, puis UNE FOIS APRES.
 -- Insere 10 000 commandes SYNTHETIQUES distinctes puis ROLLBACK.
 -- Aucune donnee de test ne reste stockee apres execution correcte.
+define validation_dml = NON
+begin
+ if upper('&validation_dml') <> 'OUI' then
+  raise_application_error(-20090,'Mesure DML bloquee : validation explicite requise, voir FINALISATION_TECHNIQUE.md');
+ end if;
+end;
+/
 SET SERVEROUTPUT ON SIZE UNLIMITED
 spool preuves/03_optimisation/cout_index_insertion_&stamp..log create
 DECLARE
@@ -10,9 +17,23 @@ DECLARE
  v_delta INTERVAL DAY TO SECOND;
  v_ms NUMBER;
  v_idx NUMBER;
+ v_avant NUMBER; v_apres NUMBER; v_n NUMBER;
 BEGIN
+ SELECT COUNT(*) INTO v_avant FROM commandes;
+ SELECT COUNT(*) INTO v_n FROM commandes WHERE id_commande BETWEEN 900000001 AND 900010000;
+ IF v_n<>0 THEN raise_application_error(-20013,'Identifiants de test occupes'); END IF;
+ SELECT COUNT(*) INTO v_n FROM user_triggers WHERE table_name='COMMANDES' AND status='ENABLED';
+ IF v_n<>0 THEN raise_application_error(-20014,'Triggers actifs : revue necessaire'); END IF;
+ SELECT COUNT(*) INTO v_n FROM clients WHERE id_client IN
+ (SELECT 1+MOD(LEVEL*137,20000) FROM dual CONNECT BY LEVEL<=10000);
+ IF v_n<>10000 THEN raise_application_error(-20015,'Parents absents'); END IF;
  SELECT COUNT(*) INTO v_idx FROM user_indexes
  WHERE index_name = 'IX_COMMANDES_CLIENT_DATE_ID';
+ IF v_idx>0 THEN
+ SELECT COUNT(*) INTO v_n FROM user_indexes WHERE index_name='IX_COMMANDES_CLIENT_DATE_ID'
+ AND status='VALID' AND visibility='VISIBLE';
+ IF v_n<>1 THEN raise_application_error(-20016,'Index non valide ou invisible'); END IF;
+ END IF;
  FOR repetition IN 0..5 LOOP
  SAVEPOINT cout;
  v_start:=SYSTIMESTAMP;
@@ -31,6 +52,13 @@ BEGIN
  END IF;
  ROLLBACK TO cout;
  END LOOP;
+ SELECT COUNT(*) INTO v_apres FROM commandes;
+ SELECT COUNT(*) INTO v_n FROM commandes WHERE id_commande BETWEEN 900000001 AND 900010000;
+ IF v_avant<>v_apres OR v_n<>0 THEN raise_application_error(-20017,'Controle apres rollback non conforme'); END IF;
+ DBMS_OUTPUT.PUT_LINE('CONTROLE_INDEX;avant='||v_avant||';apres='||v_apres||';residus='||v_n);
+EXCEPTION WHEN OTHERS THEN
+ ROLLBACK;
+ RAISE;
 END;
 /
 -- En cas de divergence, controler l'existence et la taille de l'index :

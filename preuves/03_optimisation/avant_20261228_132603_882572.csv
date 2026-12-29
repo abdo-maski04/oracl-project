@@ -1,0 +1,2 @@
+date;compte;etape;scripts;etat;detail;sha256
+2026-12-28T13:26:03.882572+01:00;APP_OWNER1;avant;mesures/01_plans_reference.sql + mesures/06_cout_index_insertion.sql + mesures/07_lectures.sql;PASS;Temps et plans verifies, lectures NON TESTÉES;6cf0e6ac93d09501ebf3143c911f8fe03ea8e794d1faeb345ccba01bb0aea6e8

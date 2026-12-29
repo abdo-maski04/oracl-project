@@ -1,0 +1,2 @@
+date;compte;etape;scripts;etat;detail;sha256
+2026-12-28T12:33:24.611091+01:00;APP_OWNER1;installation;tests/etat_installation.sql;PASS;Controles verifies;393c0a9f91cded1f19a8f94c0c3ca418c576dca7da0512fd3f61a5d246eec7d0

@@ -1,0 +1,2 @@
+date;compte;etape;scripts;etat;detail;sha256
+2026-12-28T14:27:00.937484+01:00;APP_OPERATEUR;operateur;tests/test_role_operateur.sql;PASS;Controles verifies;b075e868ef58485c48232c9e9456bed0ab1bc09151cce85a197b087176c86a61

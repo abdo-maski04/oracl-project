@@ -134,6 +134,34 @@ class AuditPolicies(unittest.TestCase):
 
 
 class Campaign(unittest.TestCase):
+    def test_legacy_collection_status_and_integrity(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            logs = root / "sessions/unit"
+            logs.mkdir(parents=True)
+            raw = logs / "reprise_unit.lst"
+            raw.write_text("collection")
+            raw.with_suffix(".json").write_text(json.dumps({
+                "etat": "PASS", "sha256": c.digest(raw), "detail": "Collecte uniquement"}))
+            with patch.object(c, "home", return_value=root):
+                self.assertEqual(c.history("unit")["reprise"]["etat"], "COLLECTE UNIQUEMENT")
+                raw.with_suffix(".json").write_text(json.dumps({
+                    "etat": "COLLECTE UNIQUEMENT", "sha256": c.digest(raw), "detail": "Collecte uniquement"}))
+                raw.write_text("altered")
+                self.assertEqual(c.history("unit")["reprise"]["etat"], "FAIL")
+
+    def test_csv_summary_does_not_overwrite(self):
+        import csv
+        with tempfile.TemporaryDirectory() as folder, patch.object(c, "history", return_value={}):
+            out = Path(folder) / "bilan.csv"
+            c.summary("unit", out)
+            with out.open(encoding="utf8", newline="") as src:
+                rows = list(csv.DictReader(src, delimiter=";"))
+            self.assertEqual(len(rows), len(c.PHASES))
+            self.assertTrue(all(row["etat"] == "NON TEST?" for row in rows))
+            with self.assertRaises(FileExistsError):
+                c.summary("unit", out)
+
     def test_scripts(self):
         for step, (_, account, _, _) in c.PHASES.items():
             with self.subTest(step=step):

@@ -128,3 +128,24 @@ preuves/**/brut/
 *.jks
 *.kdbx
 *.local
+
+# Environnements, outils locaux et variantes de casse Windows
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.[dD][mM][pP]
+*.[dD][mM][pP].*
+*.[zZ][iI][pP]
+**/sessions/
+**/private/
+**/prive/
+**/secrets/
+.aws/
+.codex/
+.agents/
+id_rsa*
+id_ed25519*

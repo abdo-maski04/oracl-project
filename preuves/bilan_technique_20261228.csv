@@ -1,0 +1,12 @@
+etape;etat;detail;sortie;sha256
+reseau;PASS;Controles verifies;preuves/00_reseau/sessions/orcl19/reseau_20261228_132333_885602.lst;b191e12d083a966f2e0e098b542ec244a7ad76651c488f317b60df7f9cb9ec3f
+installation;PASS;Controles verifies;preuves/01_installation/sessions/orcl19/installation_20261228_123324_611091.lst;393c0a9f91cded1f19a8f94c0c3ca418c576dca7da0512fd3f61a5d246eec7d0
+administration;COLLECTE UNIQUEMENT;"Collecte terminee ; capacite operationnelle non testee";preuves/02_administration/sessions/orcl19/administration_20261228_131911_555748.lst;c416dfb9ba113b936bbf85ec4c1c5cb73dbd7693c64ba023ea8888c186148e23
+reporting;PASS;Controles verifies;preuves/04_securite/sessions/orcl19/reporting_20261228_142330_608456.lst;6a70b40f68309e35d7d3d0d47f4f57fdb033ddb755ddd4aa2270a92dd8759375
+operateur;PASS;Controles verifies;preuves/04_securite/sessions/orcl19/operateur_20261228_142700_937484.lst;b075e868ef58485c48232c9e9456bed0ab1bc09151cce85a197b087176c86a61
+liaison;PASS;Controles verifies;preuves/04_securite/sessions/orcl19/liaison_20261228_142814_985098.lst;b8c3ed5acd57e55f77188650fad1871dc5aba5dc8ff2bb87a91fd3aa8150739e
+audit;PASS;Politiques validees, INSERT OFF. Evenements a examiner separement;preuves/04_securite/sessions/orcl19/audit_20261228_143850_502049.lst;9aaf5859f2394e94e53008846ed3b5f8dfafb293204122dc6712c86570bd0b8b
+reprise;COLLECTE UNIQUEMENT;"Collecte terminee ; capacite operationnelle non testee";preuves/05_reprise/sessions/orcl19/reprise_20261228_211703_887394.lst;4071e5265f3a6e9c7fad72b5c84679c03d8bac9b11742093dacb1ec13f8ab858
+avant;PASS;Temps et plans verifies, lectures NON TESTÉES;preuves/03_optimisation/sessions/orcl19/avant_20261228_132603_882572.lst;6cf0e6ac93d09501ebf3143c911f8fe03ea8e794d1faeb345ccba01bb0aea6e8
+apres;PASS;25/25 effectifs et sommes conformes. R1_TYP passage 3 : 0.000 ms sous la résolution du chronomètre | lectures NON TESTÉES;preuves/03_optimisation/sessions/orcl19/apres_20261228_133346_120489.lst;535f6f4a45ca8060d2f40c238b95e2f7ce49027caef9754258e91074c5cf4bc2
+reecriture;PASS;Controles verifies | R1_GROS passage 1 : 0.000 ms sous la résolution du chronomètre | R1_GROS passage 2 : 0.000 ms sous la résolution du chronomètre | R1_TYP passage 2 : 0.000 ms sous la résolution du chronomètre | R1_TYP passage 5 : 0.000 ms sous la résolution du chronomètre;preuves/03_optimisation/sessions/orcl19/reecriture_20261228_134256_112628.lst;d2250af744c20578d2265b13abd5ad408b1312a57ff09ebc2688d677adb0c435

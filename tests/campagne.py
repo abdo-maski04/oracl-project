@@ -135,23 +135,32 @@ def history(campaign):
                         and state.get("avant", {}).get("etat") == "PASS"
                         and saved["avant"] == state["avant"]["sha256"]):
                     item.update(etat="PASS", detail=saved["detail"])
-            if item["etat"] == "PASS" and (not raw.exists() or digest(raw) != item["sha256"]):
+            if item["etat"] in ("PASS", "COLLECTE UNIQUEMENT") and (not raw.exists() or digest(raw) != item["sha256"]):
                 item.update(etat="FAIL", detail="Sortie absente ou modifiee")
             elif key == "audit" and item["etat"] == "PASS":
                 try:
                     validate(key, raw)
                 except ValueError:
                     item.update(etat="NON TESTÉ", detail="Ancienne collecte sans validation des politiques")
+            if key in ("administration", "reprise") and item["etat"] == "PASS":
+                item.update(etat="COLLECTE UNIQUEMENT", detail="Collecte terminee ; capacite operationnelle non testee")
             state[key] = item
     return state
 
 
-def summary(campaign):
+def summary(campaign, csv_path=None):
     state = history(campaign)
     print("Campagne", campaign)
     for key in PHASES:
         item = state.get(key, {})
         print(f"{key:16} {item.get('etat', 'NON TESTÉ'):10} {item.get('detail','')}")
+    if csv_path is not None:
+        with Path(csv_path).open("x", encoding="utf8", newline="") as dest:
+            fields = ["etape", "etat", "detail", "sortie", "sha256"]
+            writer = csv.DictWriter(dest, fieldnames=fields, delimiter=";", extrasaction="ignore")
+            writer.writeheader()
+            for key in PHASES:
+                writer.writerow(dict(state.get(key, {"etat": "NON TEST?"}), etape=key))
     return state
 
 
@@ -262,7 +271,7 @@ def run(step, campaign):
         detail = "Collecte uniquement" if step in ("administration", "reprise") else "Controles verifies"
         if step == "audit":
             detail = "Politiques validees, INSERT OFF. Evenements a examiner separement"
-        result.update(etat="PASS", detail=detail)
+        result.update(etat="COLLECTE UNIQUEMENT" if step in ("administration", "reprise") else "PASS", detail=detail)
         if step in ("avant","apres") and "LECTURES_INDISPONIBLES" in raw.read_bytes().decode("latin1"):
             result["detail"] = "Temps et plans verifies, lectures NON TESTÉES"
         if step in ("apres", "reecriture"):
@@ -280,7 +289,7 @@ def run(step, campaign):
         writer.writerow(dict(result, scripts=" + ".join(scripts)))
     print(raw.relative_to(ROOT) if raw.exists() else "Pas de spool Oracle")
     summary(campaign)
-    return int(result["etat"] != "PASS")
+    return int(result["etat"] not in ("PASS", "COLLECTE UNIQUEMENT"))
 
 
 if __name__ == "__main__":
@@ -288,10 +297,16 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("etape", choices=["bilan", "revalider", *PHASES], nargs="?", default="bilan")
     parser.add_argument("--campagne", default="orcl19")
+    parser.add_argument("--csv-bilan", type=Path, help="Exporter le bilan local sans ecraser un fichier existant")
     args = parser.parse_args()
+    if args.csv_bilan is not None and args.etape != "bilan":
+        parser.error("--csv-bilan exige bilan")
     if not re.fullmatch(r"[a-zA-Z0-9_-]{1,32}",args.campagne):
         parser.error("Identifiant de campagne invalide")
     try:
+        if args.csv_bilan is not None:
+            summary(args.campagne, args.csv_bilan)
+            sys.exit(0)
         sys.exit(run(args.etape, args.campagne))
     except (ValueError, OSError, subprocess.CalledProcessError) as exc:
         sys.exit("NON TESTÉ : "+str(exc))

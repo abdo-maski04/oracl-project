@@ -1,6 +1,8 @@
 -- Compteurs de session, separes du chronometrage de reference.
 -- Aucun GRANT automatique. Les deux vues de performance peuvent etre interdites.
 @@../sql/garde_projet.sql
+set sqlblanklines on
+spool preuves/03_optimisation/lectures_&stamp..log create
 declare
  v_nb number; v_somme number; v_begin date; v_end date; v_cl number;
  v_start number; v_diff number; v_stat number;
@@ -68,3 +70,4 @@ begin
  end loop;
 end;
 /
+spool off

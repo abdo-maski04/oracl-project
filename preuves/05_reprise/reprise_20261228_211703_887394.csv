@@ -1,0 +1,2 @@
+date;compte;etape;scripts;etat;detail;sha256
+2026-12-28T21:17:03.887394+01:00;SYS;reprise;backup/00_directory_admin.sql;PASS;Collecte uniquement;4071e5265f3a6e9c7fad72b5c84679c03d8bac9b11742093dacb1ec13f8ab858

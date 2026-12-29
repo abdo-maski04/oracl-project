@@ -1,0 +1,2 @@
+date;compte;etape;scripts;etat;detail;sha256
+2026-12-28T14:38:50.502049+01:00;SYS;audit;admin/03_audit_verifier.sql;PASS;Politiques validees, INSERT OFF. Evenements a examiner separement;9aaf5859f2394e94e53008846ed3b5f8dfafb293204122dc6712c86570bd0b8b
