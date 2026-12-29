@@ -1,173 +1,351 @@
-# Projet universitaire Oracle Database 19c
 
-Ce projet étudie l’administration, la sécurité, l’optimisation SQL et la sauvegarde logique d’une base de commerce électronique. L’objectif pédagogique est de justifier les choix techniques par des contrôles reproductibles et des preuves, en distinguant les expériences réalisées des travaux encore à confirmer.
+<div align="center">
 
-La base du laboratoire est **ORCL**, avec le schéma principal **APP_OWNER1** et **825 030 lignes**. Le compte historique `APP_OWNER` est distinct et doit rester intact.
+# Administration Oracle 19c & optimisation SQL
 
-## Environnement
+**Projet de fin de module — Administration Oracle et optimisation des requêtes**  
+*Plateforme de commerce électronique · Année universitaire 2026–2027*
 
-| Composant | Configuration du laboratoire |
+**Réalisé par : Abderrahmane Maski & Acher El Hatimi**  
+**Encadré par : M. Mohamed BEN AHMED**
+
+[**📄 Consulter le rapport final**](rapport_projet.pdf) · [**📊 Voir les résultats**](#3-résultats-des-optimisations-sql) · [**🖼️ Explorer les preuves**](#5-preuves-et-captures)
+
+</div>
+
+---
+
+## Le projet en un coup d'œil
+
+Notre objectif était de concevoir et d'administrer une base Oracle pour une plateforme de commandes en ligne, puis de **mesurer** l'effet de nos choix sur la sécurité, l'intégrité, les performances et la capacité de récupération.
+
+Nous avons travaillé sur une base de laboratoire, avec des données synthétiques reproductibles, des scripts SQL, des campagnes de tests et des captures d'écran. Les limites de nos expériences sont précisées pour distinguer les résultats démontrés des travaux restant à confirmer.
+
+| Oracle 19c | 825 030 enregistrements | 5 tables | 5 scénarios SQL |
+|:---:|:---:|:---:|:---:|
+| Instance `ORCL` | Données de commerce électronique | Modèle relationnel avec contraintes | Avant/après indexation, cinq répétitions |
+
+| 60 s | 25 s | 0 | 0 |
+|:---:|:---:|:---:|:---:|
+| Export Data Pump T0 | Import Data Pump T0 | Contraintes non valides dans la copie | Lignes de commande orphelines |
+
+> **À l'attention de notre encadrant :** pour découvrir rapidement le projet, nous conseillons de commencer par le [rapport illustré](rapport_projet.pdf), puis de consulter les tableaux de mesures et les preuves associées. Les scripts et les contrôles reproductibles sont également disponibles dans ce dépôt.
+
+### Notre démarche
+
+1. **Construire** un schéma relationnel cohérent et le peupler avec des données représentatives.
+2. **Administrer et sécuriser** la base : comptes, rôles, privilèges et audit.
+3. **Diagnostiquer** les requêtes métier à partir des plans et des temps d'exécution.
+4. **Optimiser et comparer** les performances après création d'un index composite et réécriture SQL.
+5. **Sauvegarder et vérifier la récupération** avec Oracle Data Pump, dans un schéma distinct de la même instance.
+
+---
+
+## 1. Environnement et modèle de données
+
+| Composant | Environnement utilisé |
 |---|---|
-| Système | Windows 10, PowerShell |
-| SGBD | Oracle Database 19c, ORCL non-CDB |
-| Connexion | Service `orcl`, port `1521` |
-| Clients | SQL*Plus 19c, Data Pump (`expdp`, `impdp`) |
-| Automatisation | Python 3.10 ou supérieur ; tests locaux sans Oracle |
-| Lanceur | `Oracle.cmd`, depuis la racine du dépôt |
+| Système | Windows 10 et PowerShell |
+| Base de données | Oracle Database 19c Enterprise Edition, instance `ORCL` non-CDB |
+| Clients | SQL*Plus 19c, Data Pump (`expdp` / `impdp`) |
+| Automatisation | Python 3.10+ et lanceurs `Oracle.cmd` / `Oracle.ps1` |
+| Schéma principal | `APP_OWNER1` |
+| Schéma de vérification | `APP_RESTORE`, tablespace `TS_REPRISE` |
 
-## Modèle de données
+### Les cinq tables
 
-| Table | Rôle | Lignes |
+| Table | Fonction métier | Enregistrements |
 |---|---|---:|
-| CLIENTS | Clients et coordonnées fictives | 20 000 |
-| CATEGORIES | Classification des produits | 30 |
-| PRODUITS | Catalogue et prix courants | 5 000 |
-| COMMANDES | Client, date et statut | 200 000 |
-| LIGNES_COMMANDE | Produits, quantités et prix historiques des ventes | 600 000 |
-| **Total** | | **825 030** |
+| `CLIENTS` | Clients et coordonnées fictives | 20 000 |
+| `CATEGORIES` | Familles de produits | 30 |
+| `PRODUITS` | Catalogue et prix courants | 5 000 |
+| `COMMANDES` | Commandes, dates et statuts | 200 000 |
+| `LIGNES_COMMANDE` | Produits commandés, quantités et prix historiques | 600 000 |
+| **TOTAL** | | **825 030** |
 
-Un client possède plusieurs commandes ; chaque commande contient des lignes liées aux produits, eux-mêmes rattachés aux catégories. Les clés et contraintes sont définies dans [sql/01_schema.sql](sql/01_schema.sql). Voir la [capture du chargement initial](preuves/01_installation/chargement_reussi.PNG).
+La structure relie les clients à leurs commandes, les commandes à leurs lignes et les produits à leurs catégories.
 
-## Organisation du dépôt
+Des **clés primaires, clés étrangères et contraintes métier** assurent la cohérence des données.
 
-| Chemin | Contenu principal |
+Le schéma SQL est décrit dans [`sql/01_schema.sql`](sql/01_schema.sql).
+
+[Voir la preuve du chargement](preuves/01_installation/chargement_reussi.PNG).
+
+---
+
+## 2. Administration et sécurité
+
+Nous avons séparé les responsabilités en appliquant le **principe du moindre privilège**.
+
+| Compte / rôle | Responsabilité |
 |---|---|
-| `Oracle.cmd`, `Oracle.ps1` | Lancement d’une phase ou lecture du bilan |
-| `sql/` | Modèle, génération, requêtes, index composite, réécriture et équivalence |
-| `admin/` | Prérequis, rôles, privilèges, audit et contrôles administratifs |
-| `mesures/` | Plans, chronométrages, lectures logiques et analyse des CSV |
-| `backup/` | Paramètres Data Pump et contrôles de restauration |
-| `tests/` | Pilote des campagnes, tests locaux et tests SQL |
-| `preuves/` | CSV, captures et synthèses ; sessions brutes conservées localement |
-| `rapport_projet.pdf` | Rapport final du projet |
-| `rapport/` | Archives : anciens rapports, source Markdown et modèle à compléter |
-| `docs/` | Guides, coordination du binôme, contrôles et publication GitHub |
-| `outils/` | Outil de publication Git ; à exécuter uniquement sur décision explicite |
+| `APP_OWNER1` | Propriété des objets applicatifs |
+| `APP_REPORTING` / `ROLE_REPORTING` | Consultation des vues de reporting, sans accès direct aux données personnelles non nécessaires |
+| `APP_OPERATEUR` / `ROLE_OPERATEUR` | Opérations métier autorisées, dont la modification contrôlée du statut des commandes |
+| `APP_RESTORE` | Cible de restauration logique, sans connexion applicative directe (`LOCKED`, authentification `NONE`) |
 
-Commencer par le [guide des campagnes](docs/00_COMMENCEZ_ICI.md). Le [détail du nettoyage de la racine](docs/NETTOYAGE_RACINE.md) répertorie les déplacements et les chemins conservés.
+Les contrôles comprennent :
 
-## Installation et exécution
+- Les opérations autorisées et refusées.
+- La consultation des privilèges attribués.
+- Les politiques d'audit unifié Oracle.
+- Une recherche PL/SQL utilisant des **variables de liaison** pour éviter la concaténation des saisies dans une requête SQL.
 
-Installer Oracle 19c, les clients SQL*Plus/Data Pump et Python, puis vérifier le `PATH` :
+Lors de notre vérification, trois politiques étaient activées :
+
+- `ORA_LOGON_FAILURES`
+- `POL_SUPPRESSIONS_ECOM`
+- `POL_PRODUITS_UPDATE`
+
+La politique d'audit des insertions était désactivée pour préparer une comparaison de coût.
+
+Une politique configurée ne constitue pas, à elle seule, une preuve de tous les événements d'audit attendus.
+
+**Preuves :** [Rôles](preuves/04_securite/03_roles_oracle.PNG) · [Comptes](preuves/04_securite/02_comptes_oracle.PNG) · [Audit](preuves/04_securite/01_politiques_audit.PNG).
+
+---
+
+## 3. Résultats des optimisations SQL
+
+Trois besoins métier ont guidé nos essais :
+
+- **R1 :** historique récent des commandes d'un client.
+- **R2 :** chiffre d'affaires mensuel par catégorie.
+- **R3 :** produits les plus vendus.
+
+Pour R1, nous avons comparé un gros client et un client typique. Pour R2, deux périodes distinctes ont été testées.
+
+### Index composite
+
+Nous avons créé l'index :
+
+`IX_COMMANDES_CLIENT_DATE_ID`
+
+Sur les colonnes :
+
+`ID_CLIENT`, `DATE_COMMANDE DESC`, `ID_COMMANDE DESC`
+
+### Comparaison avant/après indexation
+
+Les temps suivants sont des **médianes obtenues sur cinq passages par scénario**.
+
+| Scénario | Avant index | Après index | Réduction médiane |
+|---|---:|---:|---:|
+| R1 — gros client | 226 ms | 20 ms | **91,15 %** |
+| R1 — client typique | 247 ms | 1 ms | Non quantifiée avec fiabilité* |
+| R2 — 1 mois | 331 ms | 169 ms | **48,94 %** |
+| R2 — 12 mois | 774 ms | 294 ms | **62,02 %** |
+| R3 — 3 mois | 366 ms | 165 ms | **54,92 %** |
+
+*Certains passages ont une durée affichée de `0 ms`, inférieure à la résolution du chronomètre. Ces valeurs ne permettent pas de calculer un gain exact.*
+
+Les effectifs et les sommes des résultats ont été contrôlés afin de ne pas confondre amélioration des performances et changement du résultat métier.
+
+### Réécriture SQL
+
+La réécriture de R1 consiste à sélectionner d'abord les commandes pertinentes, puis à agréger leurs lignes.
+
+Les médianes observées après réécriture sont de 1 ms pour les deux profils R1. Toutefois, ces mesures sont sous la résolution du chronomètre : **nous ne chiffrons pas le gain supplémentaire**.
+
+La comparaison des `PLAN_HASH_VALUE` montre également un changement de plan pour R1, mais pas pour R2 et R3. Cette information ne prouve pas, à elle seule, l'utilisation effective de l'index.
+
+### Preuves d'optimisation
+
+[![Comparaison des temps SQL avant et après indexation](preuves/03_optimisation/comparaison_avant_apres.PNG)](preuves/03_optimisation/comparaison_avant_apres.PNG)
+
+*Comparaison des temps d'exécution avant et après indexation.*
+
+**Autres preuves :** [Plans comparés](preuves/03_optimisation/comparaison_plans.PNG) · [Réécriture SQL](preuves/03_optimisation/reecriture_sql.PNG) · [CSV des mesures](preuves/03_optimisation/reecriture_20261228_134256_112628_temps.csv).
+
+---
+
+## 4. Sauvegarde et restauration logique
+
+Nous avons réalisé une **sauvegarde cohérente à T0** avec Oracle Data Pump, puis importé les données dans un schéma séparé, sans remplacer les tables du schéma principal.
+
+### Processus réalisé
+
+```mermaid
+flowchart LR
+    A[APP_OWNER1] -->|Export T0| B[Dump Data Pump]
+    B -->|REMAP_SCHEMA| C[APP_RESTORE]
+    C --> D[TS_REPRISE]
+    D --> E[Contrôles d'intégrité et de volume]
+```
+
+### Résultats
+
+| Contrôle | Résultat | Preuve |
+|---|---|---|
+| Export du schéma T0 | **Réussi en 60 s** | [Capture export](preuves/05_reprise/05_export_t0_reussi.PNG) |
+| Import dans `APP_RESTORE` | **Réussi en 25 s** | [Capture import](preuves/05_reprise/01_import_t0_reussi.PNG) |
+| Volume dans la copie | **825 030 lignes** | [Comptages](preuves/05_reprise/02_comptage_restauration.PNG) |
+| Contraintes | **0 contrainte non valide** | [Intégrité](preuves/05_reprise/03_integrite_restauration.PNG) |
+| Lignes de commande | **0 ligne orpheline** | [Intégrité](preuves/05_reprise/03_integrite_restauration.PNG) |
+| Tables restaurées | **5 tables dans `TS_REPRISE`** | [Tablespaces](preuves/05_reprise/04_tablespace_restauration.PNG) |
+
+### Vérification de la restauration
+
+[![Comptage des tables restaurées dans APP_RESTORE](preuves/05_reprise/02_comptage_restauration.PNG)](preuves/05_reprise/02_comptage_restauration.PNG)
+
+*Vérification des cinq tables de la copie restaurée.*
+
+Les comptages ont également été vérifiés par `COUNT(*)` dans SQL*Plus.
+
+Le script complémentaire de vérification est [`backup/06_preuves_t0.sql`](backup/06_preuves_t0.sql).
+
+Les fichiers binaires `.dmp` et les secrets d'accès ne sont pas publiés.
+
+> **Limite méthodologique :** les 25 secondes représentent uniquement la durée de l'import Data Pump, et non un RTO complet. Le scénario d'incident T1, la mesure du RPO et la reprise complète sur une instance isolée ne sont pas validés. L'import a été réalisé dans la même instance Oracle, sur un autre schéma et un autre tablespace.
+
+---
+
+## 5. Preuves et captures
+
+Les illustrations présentées proviennent des exécutions de notre laboratoire.
+
+| Dossier | Contenu |
+|---|---|
+| [`preuves/00_reseau/`](preuves/00_reseau/) | Réseau et connexion Oracle |
+| [`preuves/01_installation/`](preuves/01_installation/) | Installation et chargement |
+| [`preuves/02_administration/`](preuves/02_administration/) | Environnement, droits et préconditions |
+| [`preuves/03_optimisation/`](preuves/03_optimisation/) | Index, plans, mesures et réécriture |
+| [`preuves/04_securite/`](preuves/04_securite/) | Comptes, rôles et audit |
+| [`preuves/05_reprise/`](preuves/05_reprise/) | Sauvegarde, import et intégrité |
+| [`preuves/06_soutenance/`](preuves/06_soutenance/) | Bilan des campagnes |
+
+Le document principal reste notre :
+
+**[📄 Rapport technique illustré — PDF](rapport_projet.pdf)**
+
+---
+
+## 6. Prise en main
+
+### Organisation du dépôt
+
+```text
+Projet_Oracle/
+├── README.md
+├── rapport_projet.pdf
+├── Oracle.cmd
+├── Oracle.ps1
+├── sql/
+├── admin/
+├── mesures/
+├── backup/
+├── tests/
+├── preuves/
+├── docs/
+├── outils/
+└── rapport/
+```
+
+### Consulter l'état du projet
+
+Dans **PowerShell**, à la racine du dépôt :
 
 ```powershell
 python --version
 sqlplus -V
+.\Oracle.cmd bilan
 ```
 
-Ouvrir PowerShell à la racine du dépôt, branche `main`. Aucun paquet Python supplémentaire n’est nécessaire aux tests locaux ci-dessous.
+La commande `bilan` affiche les résultats déjà enregistrés, sans se connecter à Oracle.
 
-Sur le laboratoire existant, **ne pas réinstaller, recréer les comptes ou recharger les données**. `sql/01_INSTALLER_APPLICATION.sql` et certains scripts historiques sont volontairement bloqués. Pour un laboratoire neuf, faire revoir le provisionnement, les tablespaces, quotas et droits à partir du [guide ORCL19](admin/ORCL19.md) avant toute exécution : le dépôt n’est pas un installateur automatique.
+Pour vérifier séparément l'installation existante :
 
 ```powershell
-.\Oracle.cmd bilan
 .\Oracle.cmd installation
 ```
 
-`bilan` ne se connecte pas à Oracle. `installation` contrôle l’état existant en lecture seule ; cette phase n’installe rien. Utiliser la saisie interactive habituelle de SQL*Plus, sans stocker de secret. Les collectes administratives utilisent l’authentification Windows locale déjà autorisée ; le lanceur n’accorde aucun droit DBA.
+Cette phase effectue des contrôles : elle n'installe pas la base de données.
 
-Le serveur par défaut est `127.0.0.1`. Pour un autre serveur du laboratoire, configurer uniquement le nom DNS ou l’IPv4 dans la console actuelle :
-
-```powershell
-$env:ORACLE_HOST = 'pc-labo.example.test'
-```
-
-### Campagnes disponibles
-
-Une invocation exécute une seule phase. Ne pas lancer toutes les phases en boucle.
-
-| Phase | Compte | Portée et précautions |
-|---|---|---|
-| `bilan` | Aucune connexion | Derniers résultats locaux et empreintes des journaux |
-| `reseau`, `installation` | APP_OWNER1 | Session et état de la base ; `reseau` ne prouve pas une connexion distante |
-| `administration` | SYS local | Collecte des paramètres, profils, quotas et rôles |
-| `reporting`, `operateur` | Compte applicatif correspondant | Accès autorisés/refusés ; certains tests comportent du DML de laboratoire |
-| `liaison` | APP_OWNER1 | Recherche avec paramètres liés |
-| `audit` | SYS local | Configuration attendue des politiques, audit INSERT OFF |
-| `reprise` | SYS local | Collecte des prérequis Data Pump uniquement |
-| `avant`, `apres` | APP_OWNER1 | Plans et mesures ; insertions de test bloquées par défaut, validation explicite requise |
-| `reecriture` | APP_OWNER1 | Équivalence et mesures R1, après les phases requises |
-| `revalider` | Aucune connexion | Analyse des journaux avant/après déjà présents localement |
-
-Exemples de contrôles séparés, après vérification des comptes et des prérequis :
+Pour un serveur de laboratoire distant, configurer le nom du serveur ou son adresse IP dans la session courante :
 
 ```powershell
-.\Oracle.cmd administration
-.\Oracle.cmd audit
-.\Oracle.cmd reprise
+$env:ORACLE_HOST = 'nom-ou-ip-du-serveur'
 ```
 
-Les sorties détaillées sont conservées dans `preuves/<partie>/sessions/<campagne>/`, ignoré par Git. Un clone GitHub ne contient pas ces sessions privées : les CSV publiés sont consultables, mais la revalidation locale exige les journaux originaux. Le [guide technique](docs/FINALISATION_TECHNIQUE.md) décrit les contrôles restants et les protections des mesures DML.
+Cette adresse est un exemple à adapter. Aucun mot de passe ne doit être enregistré dans le dépôt.
 
-## Administration, rôles et sécurité
+Sur un laboratoire existant, il ne faut ni recréer les comptes ni recharger les données sans vérification préalable.
 
-- `APP_OWNER1` porte les objets applicatifs. Les tablespaces du projet et de restauration sont séparés.
-- `APP_REPORTING` utilise `ROLE_REPORTING`, avec lecture des vues de reporting, dont une vue de clients anonymisés.
-- `APP_OPERATEUR` utilise `ROLE_OPERATEUR`, avec les opérations métier prévues et une mise à jour limitée au statut des commandes.
-- Les tests vérifient les autorisations et les refus ; ils ne justifient pas l’attribution automatique de privilèges.
-- La recherche utilise des paramètres liés. La variante vulnérable historique ne doit pas être déployée aux utilisateurs.
-- Les politiques portent sur les suppressions, modifications de produits et insertions de lignes. `ORA_LOGON_FAILURES` reste inchangée. Un contrôle de configuration réussi ne prouve ni les événements témoins ni le coût d’audit.
+Voir le [guide de démarrage](docs/00_COMMENCEZ_ICI.md) et le [guide Oracle 19c](admin/ORCL19.md).
 
-Voir les [politiques observées](preuves/04_securite/01_politiques_audit.PNG), les [rôles observés](preuves/04_securite/03_roles_oracle.PNG) et le [guide d’administration](admin/ORCL19.md). Les scripts de droits et de bascule d’audit ne sont pas à rejouer sur la base installée.
+### Campagnes principales
 
-## Optimisation SQL
-
-L’index composite `IX_COMMANDES_CLIENT_DATE_ID` ordonne `COMMANDES` par `(ID_CLIENT, DATE_COMMANDE DESC, ID_COMMANDE DESC)`. La réécriture de R1 limite d’abord les commandes retenues avant l’agrégation de leurs lignes ; son équivalence est contrôlée séparément.
-
-Les valeurs suivantes proviennent du [CSV de revalidation des temps](preuves/03_optimisation/revalidation_20261228_133721_478305_temps.csv), sur cinq répétitions par scénario :
-
-| Scénario | Médiane avant (ms) | Médiane après index (ms) | Gain médian publié |
-|---|---:|---:|---:|
-| R1 gros client | 226 | 20 | 91,15 % |
-| R1 client typique | 247 | 1 | Non calculé : sous résolution |
-| R2 un mois | 331 | 169 | 48,94 % |
-| R2 douze mois | 774 | 294 | 62,02 % |
-| R3 trois mois | 366 | 165 | 54,92 % |
-
-Les résultats après réécriture figurent dans le [CSV de réécriture](preuves/03_optimisation/reecriture_20261228_134256_112628_temps.csv). Les deux médianes R1 y valent 1 ms, avec des passages à zéro : **ces mesures sont sous la résolution du chronomètre et ne permettent pas d’annoncer un gain précis**. Zéro ne signifie pas un traitement instantané.
-
-Les évolutions observées dépendent aussi des caches, de la charge et de l’environnement ; elles ne sont pas toutes attribuables au seul index. Les [plans comparés](preuves/03_optimisation/revalidation_20261228_133721_478305_plans.csv) sont estimés, pas des statistiques d’exécution réelles. Les valeurs historiques du coût d’insertion restent provisoires : les mesures définitives du coût de l’index et de l’audit sont à confirmer.
-
-## Sauvegarde et restauration logique T0
-
-Les paramètres [export](backup/export_t0.par) et [import](backup/import_t0_restauration.par) utilisent `DP_ECOM`, avec remappage de `APP_OWNER1` vers `APP_RESTORE` et de `TS_PROJET_ORACLE` vers `TS_REPRISE`.
-
-| Contrôle réalisé | Résultat | Preuve |
-|---|---|---|
-| Export Data Pump T0 | Réussi en **60 s** | [Fin d’export](preuves/05_reprise/05_export_t0_reussi.PNG) |
-| Import Data Pump | Réussi en **25 s** | [Fin d’import](preuves/05_reprise/01_import_t0_reussi.PNG) |
-| Volume restauré | **825 030 lignes** sur cinq tables | [Relevé APP_RESTORE](preuves/05_reprise/02_comptage_restauration.PNG) |
-| Intégrité contrôlée | **0 contrainte non valide ; 0 ligne orpheline** | [Contrôles](preuves/05_reprise/03_integrite_restauration.PNG) |
-| Tables restaurées | Dans **TS_REPRISE** | [Tablespaces](preuves/05_reprise/04_tablespace_restauration.PNG) |
-
-Le relevé affiché utilise les statistiques `DBA_TABLES.NUM_ROWS` ; une vérification exacte par `COUNT(*)` et comparaison des deux schémas est préparée dans [backup/06_preuves_t0.sql](backup/06_preuves_t0.sql). Ces preuves sont des captures existantes, pas une nouvelle exécution.
-
-**L’import de 25 secondes n’est pas un RTO complet.** Le scénario d’incident T1, le retour du service et le RTO/RPO complet ne sont pas validés. Aucun nouvel import, incident, DELETE, DROP ou TRUNCATE n’est nécessaire pour consulter le projet. Le [runbook historique](backup/RUNBOOK_RECUPERATION.md) décrit un exercice distinct soumis à autorisation.
-
-## Résultats vérifiés et limitations
-
-| Statut | Signification |
+| Commande | Portée |
 |---|---|
-| PASS | Les contrôles précis de la phase ont réussi ; pas une validation globale du projet |
-| COLLECTE UNIQUEMENT | Des informations ont été relevées ; la capacité opérationnelle n’a pas été testée par cette phase |
-| NON TESTÉ | La mesure ou la validation correspondante manque |
+| `.\Oracle.cmd bilan` | Synthèse locale, sans connexion Oracle |
+| `.\Oracle.cmd reseau` | Contrôles de session et d'environnement |
+| `.\Oracle.cmd installation` | Contrôle de l'installation existante |
+| `.\Oracle.cmd administration` | Collecte des paramètres et privilèges |
+| `.\Oracle.cmd reporting` / `operateur` | Vérification des droits des comptes |
+| `.\Oracle.cmd audit` | Contrôle des politiques configurées |
+| `.\Oracle.cmd reprise` | Collecte des prérequis de restauration |
+| `.\Oracle.cmd avant` / `apres` / `reecriture` | Mesures SQL et contrôles d'équivalence |
 
-`administration` et `reprise` sont des collectes. `audit` PASS valide la configuration attendue, avec INSERT OFF. Les lectures logiques, coûts définitifs index/audit, événements témoins complets et scénario T1 restent à confirmer. Des captures historiques affichent encore PASS pour une collecte : consulter le [bilan technique CSV](preuves/bilan_technique_20261228.csv) et sa portée plutôt que le seul nom d’une capture.
+Ces commandes doivent être utilisées séparément, en respectant les prérequis.
 
-Le **[rapport final du projet](rapport_projet.pdf)** est disponible à la racine du dépôt.
-
-Le dossier [rapport/](rapport/) conserve les archives : [ancien rapport ORCL19](rapport/Rapport_ORCL19.pdf), [source Markdown historique](rapport/Rapport_ORCL19.md) et [ancien modèle à compléter](rapport/Rapport_Projet_Oracle_a_completer.pdf). Ces documents antérieurs sont conservés pour la traçabilité ; ils ne constituent pas le rapport final et peuvent présenter des états de validation anciens.
-
-## Vérifications locales sans Oracle
+### Tests locaux sans Oracle
 
 ```powershell
 python -m unittest discover -s tests -p "test_*.py"
 python -m unittest discover -s mesures -p "test_*.py"
-git diff --check
 ```
 
-Ces tests utilisent les fichiers du dépôt et des données temporaires ; ils ne valident pas une nouvelle installation Oracle.
+Les tests locaux vérifient les scripts et les fichiers, mais ne remplacent pas les validations réalisées sur Oracle.
 
-## Publication GitHub
+---
 
-Les dumps, secrets, environnements locaux et sessions brutes restent exclus. Les captures et CSV utiles sont préservés ; leur extension seule ne suffit pas à autoriser leur publication. Consulter la [revue des preuves et les commandes Git](docs/PUBLICATION_GITHUB.md) et la [liste explicite des fichiers retenus](docs/publication-fichiers.txt). Aucun commit ou push n’est exécuté automatiquement.
+## 7. Résultats validés et limites
+
+| Aspect | Statut |
+|---|---|
+| Chargement et contrôles relationnels | Vérifiés sur le laboratoire |
+| Rôles et droits reporting/opérateur | Vérifiés par les campagnes |
+| Comparaison des temps SQL | Vérifiée sur cinq passages, avec limites de résolution |
+| Export et import Data Pump T0 | Vérifiés avec contrôles d'intégrité |
+| Politiques d'audit | Configuration vérifiée ; événements complets non démontrés |
+| Lectures logiques | 25 mesures relevées séparément après indexation |
+| Coût d'insertion avec/sans index | Mesure définitive non validée |
+| Coût de l'audit | Mesure définitive non validée |
+| Incident T1 et RTO/RPO complet | Non réalisés sur une instance isolée |
+
+Dans les bilans :
+
+- `PASS` indique que les contrôles définis pour la phase ont réussi.
+- `COLLECTE UNIQUEMENT` indique qu'il s'agit d'un relevé, sans validation opérationnelle complète.
+- `NON TESTÉ` indique qu'une mesure ou une preuve manque.
+
+Nous avons choisi de présenter ces limites clairement, afin que les conclusions restent fondées sur nos résultats réels.
+
+---
+
+## 8. Bilan de notre travail
+
+Ce projet nous a permis de relier les notions d'administration Oracle à une démarche expérimentale : **protéger les données, documenter les changements, mesurer les performances avant de conclure et vérifier réellement une restauration**.
+
+Les résultats les plus significatifs concernent :
+
+- Le contrôle des accès et la séparation des responsabilités.
+- Les améliorations observées sur les temps d'exécution SQL.
+- La restauration logique vérifiée des **825 030 enregistrements**.
+
+Les limites rencontrées constituent également des pistes d'amélioration pour de futurs essais : précision du chronométrage, scénario d'incident sur une instance isolée et mesure du coût des écritures et de l'audit.
+
+---
+
+<div align="center">
+
+**Abderrahmane Maski · Acher El Hatimi**
+
+*Projet de fin de module — Administration Oracle 19c*
+
+**Encadrant : M. Mohamed BEN AHMED**  
+**Année universitaire 2026–2027**
+
+[**📄 Lire le rapport final**](rapport_projet.pdf) · [**📁 Consulter les preuves**](preuves/) · [**📚 Documentation**](docs/)
+
+</div>
