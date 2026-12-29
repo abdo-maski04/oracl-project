@@ -51,7 +51,7 @@ class Depot(unittest.TestCase):
 
     def test_protected_steps(self):
         for path in ("backup/02_incident_apres_export.sql", "backup/02b_incident_manuel.sql",
-                     "backup/04_reconcilier_depuis_t0.sql", "01_INSTALLER_APPLICATION.sql",
+                     "backup/04_reconcilier_depuis_t0.sql", "sql/01_INSTALLER_APPLICATION.sql",
                      "admin/creer_comptes_orcl19.sql", "sql/02_chargement.sql"):
             self.assertIn("exit failure rollback", text(path).splitlines()[:2], path)
 

@@ -10,10 +10,10 @@ SET TIMING ON
 WHENEVER OSERROR EXIT FAILURE
 WHENEVER SQLERROR EXIT SQL.SQLCODE ROLLBACK
 SPOOL installation_application.log
-@@sql/00_diagnostic.sql
-@@sql/01_schema.sql
-@@sql/02_chargement.sql
-@@sql/04_verifications.sql
-@@sql/03_requetes.sql
+@@00_diagnostic.sql
+@@01_schema.sql
+@@02_chargement.sql
+@@04_verifications.sql
+@@03_requetes.sql
 SPOOL OFF
 PROMPT Installation application terminee. Verifier les resultats, pas seulement le code retour.

@@ -6,7 +6,7 @@
 define validation_dml = NON
 begin
  if upper('&validation_dml') <> 'OUI' then
-  raise_application_error(-20090,'Mesure DML bloquee : validation explicite requise, voir FINALISATION_TECHNIQUE.md');
+  raise_application_error(-20090,'Mesure DML bloquee : validation explicite requise, voir docs/FINALISATION_TECHNIQUE.md');
  end if;
 end;
 /

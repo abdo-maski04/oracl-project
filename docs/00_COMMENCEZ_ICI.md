@@ -24,7 +24,7 @@ Si installation réussit, conserver le fichier local et examiner la liste des in
 | reporting | APP_REPORTING | Vues, refus et requêtes métier |
 | operateur | APP_OPERATEUR | Accès et refus avec UPDATE de zéro ligne |
 | liaison | APP_OWNER1 | Test de la procédure liée existante |
-| audit | DBA Windows local | [Validation des politiques avec INSERT OFF](admin/ORCL19.md#audit-unifié) et collecte des traces |
+| audit | DBA Windows local | [Validation des politiques avec INSERT OFF](../admin/ORCL19.md#audit-unifié) et collecte des traces |
 | reprise | DBA Windows local | Lecture des prérequis Data Pump seulement |
 
 Pour administration et reprise, PASS signifie que la collecte s’est terminée. Pour audit, PASS exige la validation des politiques et la fin du contrôle. Les événements et les coûts restent à examiner séparément. Le contenu doit être examiné indépendamment. Les rôles doivent être actifs avant leurs tests. Vérifier les déclencheurs et disposer d’une session de laboratoire dédiée avant les essais avec DML. Le lanceur ne modifie ni les droits ni l’audit. Il ne crée pas d’index, ne lance pas Data Pump et ne simule aucun incident.
@@ -33,4 +33,4 @@ Pour administration et reprise, PASS signifie que la collecte s’est terminée.
 
 Une phase crée un CSV horodaté dans son dossier de preuves. Les scripts exacts, fichiers .lst et fiches JSON restent dans sessions/orcl19, ignoré par Git. Les bilans reposent sur le dernier essai et vérifient l’empreinte du fichier réel. Un échec avant connexion peut ne produire aucun spool. Conserver uniquement les codes d’erreur dans les synthèses. Un PASS sur une autre machine ou une ancienne campagne ne remplace pas le contrôle courant.
 
-Consulter [le protocole expérimental](mesures/ORDRE_EXPERIENCES.md), [les contrôles DBA](admin/ORCL19.md) et [la reprise](backup/RUNBOOK_RECUPERATION.md). Fournir les CSV vérifiés au binôme. Les logs complets restent sur PC1.
+Consulter [le protocole expérimental](../mesures/ORDRE_EXPERIENCES.md), [les contrôles DBA](../admin/ORCL19.md) et [la reprise](../backup/RUNBOOK_RECUPERATION.md). Fournir les CSV vérifiés au binôme. Les logs complets restent sur PC1.

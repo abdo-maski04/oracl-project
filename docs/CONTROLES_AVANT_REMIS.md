@@ -2,7 +2,7 @@
 
 Cocher seulement si l'exécution réelle a réussi sur votre instance Oracle.
 
-- [ ] Test `@01_INSTALLER_APPLICATION.sql` sur un schéma vide, sans erreur bloquante.
+- [ ] Test `@sql/01_INSTALLER_APPLICATION.sql` sur un schéma vide, sans erreur bloquante.
 - [ ] Comptages : 20 000 / 30 / 5 000 / 200 000 / 600 000 (par défaut), CHECK/FK/PK/UNIQUE.
 - [ ] Distribution 80/20, saisonnalité, grands clients, 5 % d'annulées analysés.
 - [ ] Tablespace, quota, `USER_SEGMENTS` enregistrés.

@@ -3,7 +3,7 @@ README.md
 rapport_projet.pdf
 docs/PUBLICATION_GITHUB.md
 docs/publication-fichiers.txt
-FINALISATION_TECHNIQUE.md
+docs/FINALISATION_TECHNIQUE.md
 admin/06_mesurer_cout_audit.sql
 admin/07_audit_off_admin.sql
 admin/08_audit_on_admin.sql
@@ -43,3 +43,14 @@ preuves/05_reprise/05_export_t0_reussi.PNG
 preuves/05_reprise/reprise_20261228_211703_887394.csv
 preuves/06_soutenance/bilan_final.PNG
 preuves/bilan_technique_20261228.csv
+docs/00_COMMENCEZ_ICI.md
+docs/00_PARTAGE_RESEAU_2_PC.md
+docs/00_SUIVI_BINOME.csv
+docs/CONTROLES_AVANT_REMIS.md
+docs/REPARTITION_BINOME.md
+docs/NETTOYAGE_RACINE.md
+sql/00_TEST_CONNEXION.sql
+sql/01_INSTALLER_APPLICATION.sql
+sql/02_INSTALLER_FONCTIONS.sql
+outils/publier.py
+tests/test_depot.py

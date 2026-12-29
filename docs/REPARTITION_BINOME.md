@@ -10,8 +10,8 @@
 
 1. A : se connecter sur la PDB de test, lancer `sql/00_diagnostic.sql` et relever le nom de la base, privilèges et quotas.
 2. B : lire R1/R2/R3 dans `sql/03_requetes.sql` et préparer `mesures/01_plans_reference.sql`.
-3. A : lancer `@01_INSTALLER_APPLICATION.sql` dans le schéma **vide**. Si erreur, conserver code ORA exact et corriger avant de continuer.
+3. A : lancer `@sql/01_INSTALLER_APPLICATION.sql` dans le schéma **vide**. Si erreur, conserver code ORA exact et corriger avant de continuer.
 4. B : lancer plans et mesures référence avant tout index candidat.
-5. Les deux : exécuter `@02_INSTALLER_FONCTIONS.sql`, puis confirmer les droits, activer les politiques d’audit avant le scénario d’incident et vérifier le plan de restauration.
+5. Les deux : exécuter `@sql/02_INSTALLER_FONCTIONS.sql`, puis confirmer les droits, activer les politiques d’audit avant le scénario d’incident et vérifier le plan de restauration.
 
 **Priorisation du barème** : 6 pts optimisation (30 %), 3 pts données, 3 pts stockage/droits, 3 pts reprise, 3 pts sécurité, 2 pts livrables. Même si la nuit est courte, ne remplissez pas les mesures avec des nombres fictifs.

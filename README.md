@@ -41,7 +41,10 @@ Un client possède plusieurs commandes ; chaque commande contient des lignes li�
 | `preuves/` | CSV, captures et synthèses ; sessions brutes conservées localement |
 | `rapport_projet.pdf` | Rapport final du projet |
 | `rapport/` | Archives : anciens rapports, source Markdown et modèle à compléter |
-| `docs/` | Revue des preuves et sélection des fichiers pour GitHub |
+| `docs/` | Guides, coordination du binôme, contrôles et publication GitHub |
+| `outils/` | Outil de publication Git ; à exécuter uniquement sur décision explicite |
+
+Commencer par le [guide des campagnes](docs/00_COMMENCEZ_ICI.md). Le [détail du nettoyage de la racine](docs/NETTOYAGE_RACINE.md) répertorie les déplacements et les chemins conservés.
 
 ## Installation et exécution
 
@@ -54,7 +57,7 @@ sqlplus -V
 
 Ouvrir PowerShell à la racine du dépôt, branche `main`. Aucun paquet Python supplémentaire n’est nécessaire aux tests locaux ci-dessous.
 
-Sur le laboratoire existant, **ne pas réinstaller, recréer les comptes ou recharger les données**. `01_INSTALLER_APPLICATION.sql` et certains scripts historiques sont volontairement bloqués. Pour un laboratoire neuf, faire revoir le provisionnement, les tablespaces, quotas et droits à partir du [guide ORCL19](admin/ORCL19.md) avant toute exécution : le dépôt n’est pas un installateur automatique.
+Sur le laboratoire existant, **ne pas réinstaller, recréer les comptes ou recharger les données**. `sql/01_INSTALLER_APPLICATION.sql` et certains scripts historiques sont volontairement bloqués. Pour un laboratoire neuf, faire revoir le provisionnement, les tablespaces, quotas et droits à partir du [guide ORCL19](admin/ORCL19.md) avant toute exécution : le dépôt n’est pas un installateur automatique.
 
 ```powershell
 .\Oracle.cmd bilan
@@ -94,7 +97,7 @@ Exemples de contrôles séparés, après vérification des comptes et des prére
 .\Oracle.cmd reprise
 ```
 
-Les sorties détaillées sont conservées dans `preuves/<partie>/sessions/<campagne>/`, ignoré par Git. Un clone GitHub ne contient pas ces sessions privées : les CSV publiés sont consultables, mais la revalidation locale exige les journaux originaux. Le [guide technique](FINALISATION_TECHNIQUE.md) décrit les contrôles restants et les protections des mesures DML.
+Les sorties détaillées sont conservées dans `preuves/<partie>/sessions/<campagne>/`, ignoré par Git. Un clone GitHub ne contient pas ces sessions privées : les CSV publiés sont consultables, mais la revalidation locale exige les journaux originaux. Le [guide technique](docs/FINALISATION_TECHNIQUE.md) décrit les contrôles restants et les protections des mesures DML.
 
 ## Administration, rôles et sécurité
 
